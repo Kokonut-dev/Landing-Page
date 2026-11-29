@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Home — Start Page</title>
+  <title>Home — Studio Start Page</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -13,14 +13,31 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- 3D Spatial Particle / Depth Canvas (Awwwards-inspired) -->
+  <canvas id="spatial-canvas" aria-hidden="true"></canvas>
   <div class="bg-grid" aria-hidden="true"></div>
   <div class="bg-glow" aria-hidden="true"></div>
 
+  <!-- Cursor Swarm Overlay (Selection outlines, crosshairs, sparks, agents) -->
+  <div id="swarm-layer" class="swarm-layer" aria-hidden="true">
+    <svg id="swarm-guides" class="swarm-guides"></svg>
+  </div>
+
+  <!-- Progress HUD (CursorSwarm-inspired) -->
+  <aside id="swarm-hud" class="swarm-hud" aria-label="Build telemetry">
+    <div class="hud-dot"></div>
+    <span id="hud-status" class="hud-status">booting agents…</span>
+    <span id="hud-percent" class="hud-percent">0%</span>
+    <button id="replay-btn" class="hud-replay" type="button" title="Replay Cursor Swarm Build">
+      Replay
+    </button>
+  </aside>
+
   <main class="container">
     <!-- Top Bar -->
-    <header class="topbar">
+    <header class="topbar" data-swarm="layout" data-swarm-label="HEADER">
       <div class="brand">
-        <span class="brand-handle">@home</span>
+        <span class="brand-handle" data-swarm="type">@home</span>
         <span class="status-pill">
           <span class="status-dot"></span>
           <span>ONLINE</span>
@@ -28,7 +45,8 @@
       </div>
 
       <div class="topbar-actions">
-        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme" title="Toggle Dark/Light Mode">
+        <span id="telemetry-coords" class="telemetry-coords">X:000 Y:000</span>
+        <button id="theme-toggle" class="icon-btn magnetic" type="button" aria-label="Toggle theme" title="Toggle Dark/Light Mode">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="4"></circle>
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
@@ -42,12 +60,12 @@
 
     <!-- Hero: Clock, Greeting & Command Search -->
     <section class="hero">
-      <div class="clock-wrap">
+      <div class="clock-wrap" data-swarm="layout" data-swarm-label="CLOCK">
         <div id="clock" class="clock">00:00</div>
-        <div id="date-greeting" class="date-greeting">Good evening · Loading...</div>
+        <div id="date-greeting" class="date-greeting" data-swarm="type">Good evening · Loading...</div>
       </div>
 
-      <form id="search-form" class="search-bar" autocomplete="off">
+      <form id="search-form" class="search-bar" autocomplete="off" data-swarm="layout" data-swarm-label="SEARCH">
         <div class="engine-select-wrap">
           <select id="engine-select" class="engine-select" aria-label="Search engine">
             <option value="google">Google</option>
@@ -67,36 +85,37 @@
       </form>
     </section>
 
-    <!-- Bento Grid -->
+    <!-- Bento Grid with 3D Tilt & Specular Spotlight -->
     <section class="bento-grid" aria-label="Quick Links">
       <!-- Quick Links Card -->
-      <div class="bento-card bento-links">
+      <div class="bento-card bento-links tilt-card" data-swarm="scan" data-swarm-label="QUICK LAUNCH">
+        <div class="card-spotlight"></div>
         <div class="card-header">
-          <span class="card-title">QUICK LAUNCH</span>
+          <span class="card-title" data-swarm="type">QUICK LAUNCH</span>
           <span class="card-meta">6 PINNED</span>
         </div>
         <div class="links-grid">
-          <a href="https://github.com" class="link-tile" target="_blank" rel="noopener noreferrer">
+          <a href="https://github.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
             <span class="link-icon">GH</span>
             <span class="link-label">GitHub</span>
           </a>
-          <a href="https://youtube.com" class="link-tile" target="_blank" rel="noopener noreferrer">
+          <a href="https://youtube.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
             <span class="link-icon">YT</span>
             <span class="link-label">YouTube</span>
           </a>
-          <a href="https://figma.com" class="link-tile" target="_blank" rel="noopener noreferrer">
+          <a href="https://figma.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
             <span class="link-icon">FG</span>
             <span class="link-label">Figma</span>
           </a>
-          <a href="https://mail.google.com" class="link-tile" target="_blank" rel="noopener noreferrer">
+          <a href="https://mail.google.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
             <span class="link-icon">GM</span>
             <span class="link-label">Gmail</span>
           </a>
-          <a href="https://notion.so" class="link-tile" target="_blank" rel="noopener noreferrer">
+          <a href="https://notion.so" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
             <span class="link-icon">NT</span>
             <span class="link-label">Notion</span>
           </a>
-          <a href="https://x.com" class="link-tile" target="_blank" rel="noopener noreferrer">
+          <a href="https://x.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
             <span class="link-icon">X</span>
             <span class="link-label">X / Twitter</span>
           </a>
@@ -104,18 +123,19 @@
       </div>
 
       <!-- Studio / Focus Card -->
-      <div class="bento-card bento-focus">
+      <div class="bento-card bento-focus tilt-card" data-swarm="scan" data-swarm-label="WORKSPACE">
+        <div class="card-spotlight"></div>
         <div class="card-header">
-          <span class="card-title">WORKSPACE</span>
+          <span class="card-title" data-swarm="type">WORKSPACE</span>
           <span class="card-badge">READY</span>
         </div>
-        <p class="focus-text">
-          Minimalist start page built for speed, keyboard-first navigation, and clean motion.
+        <p class="focus-text" data-swarm="type">
+          Minimalist start page built for speed, keyboard-first navigation, and kinetic motion.
         </p>
         <div class="socials-row">
-          <a href="https://github.com" class="social-pill" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="https://instagram.com" class="social-pill" target="_blank" rel="noopener noreferrer">Instagram</a>
-          <a href="https://youtube.com" class="social-pill" target="_blank" rel="noopener noreferrer">YouTube</a>
+          <a href="https://github.com" class="social-pill magnetic" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://instagram.com" class="social-pill magnetic" target="_blank" rel="noopener noreferrer">Instagram</a>
+          <a href="https://youtube.com" class="social-pill magnetic" target="_blank" rel="noopener noreferrer">YouTube</a>
         </div>
       </div>
     </section>
