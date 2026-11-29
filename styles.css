@@ -1,12 +1,15 @@
 :root {
   --bg: #0b0c10;
-  --surface: #13151b;
-  --surface-hover: #1a1d26;
+  --surface: rgba(19, 21, 27, 0.78);
+  --surface-solid: #13151b;
+  --surface-hover: rgba(26, 29, 38, 0.9);
   --border: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(56, 189, 248, 0.45);
+  --border-hover: rgba(56, 189, 248, 0.5);
   --text: #f4f4f6;
   --text-muted: #8e929f;
   --accent: #38bdf8;
+  --accent-2: #a78bfa;
+  --accent-3: #34d399;
   --accent-glow: rgba(56, 189, 248, 0.16);
   --grid-dot: rgba(255, 255, 255, 0.06);
   --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
@@ -14,13 +17,16 @@
 
 [data-theme="light"] {
   --bg: #f8f9fa;
-  --surface: #ffffff;
+  --surface: rgba(255, 255, 255, 0.84);
+  --surface-solid: #ffffff;
   --surface-hover: #f1f3f5;
   --border: rgba(17, 19, 24, 0.08);
-  --border-hover: rgba(14, 165, 233, 0.45);
+  --border-hover: rgba(2, 132, 199, 0.45);
   --text: #111318;
   --text-muted: #646975;
   --accent: #0284c7;
+  --accent-2: #7c3aed;
+  --accent-3: #059669;
   --accent-glow: rgba(2, 132, 199, 0.12);
   --grid-dot: rgba(17, 19, 24, 0.07);
 }
@@ -46,6 +52,17 @@ body {
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.35s var(--ease-spring), color 0.35s var(--ease-spring);
   overflow-x: hidden;
+  perspective: 1200px;
+}
+
+/* 3D Spatial Canvas */
+#spatial-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
 }
 
 /* Subtle background dot grid & radial spotlight */
@@ -63,8 +80,8 @@ body {
   top: -20%;
   left: 50%;
   transform: translateX(-50%);
-  width: 720px;
-  height: 420px;
+  width: 760px;
+  height: 440px;
   background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
   filter: blur(60px);
   pointer-events: none;
@@ -73,15 +90,179 @@ body {
 
 .container {
   position: relative;
-  z-index: 1;
-  max-width: 920px;
+  z-index: 2;
+  max-width: 940px;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 28px 24px 40px;
+  padding: 28px 24px 48px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 32px;
+}
+
+/* Swarm build state */
+[data-swarm] {
+  transition: opacity 0.45s var(--ease-spring), transform 0.55s var(--ease-spring), filter 0.45s ease;
+}
+
+.swarm-hidden {
+  opacity: 0 !important;
+  transform: translateY(14px) scale(0.97) !important;
+  filter: blur(4px);
+}
+
+.swarm-scanning {
+  position: relative;
+  overflow: hidden;
+}
+
+.swarm-scanning::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 0%, var(--accent-glow) 50%, transparent 100%);
+  transform: translateY(-100%);
+  animation: scanSweep 0.65s var(--ease-spring) forwards;
+  pointer-events: none;
+}
+
+@keyframes scanSweep {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* Cursor Swarm Overlay */
+.swarm-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  overflow: hidden;
+}
+
+.swarm-guides {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.swarm-agent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  will-change: transform, opacity;
+  transition: opacity 0.4s ease;
+}
+
+.swarm-cursor {
+  width: 18px;
+  height: 18px;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+}
+
+.swarm-label {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: #0b0c10;
+  white-space: nowrap;
+  transform: translateY(12px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.swarm-spark {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: sparkPop 0.55s var(--ease-spring) forwards;
+}
+
+@keyframes sparkPop {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--tx), var(--ty)) scale(0);
+    opacity: 0;
+  }
+}
+
+.typing-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background: var(--accent);
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  animation: blinkCaret 0.6s step-end infinite;
+}
+
+@keyframes blinkCaret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Progress HUD */
+.swarm-hud {
+  position: fixed;
+  bottom: 18px;
+  left: 18px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.hud-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.hud-percent {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.hud-replay {
+  background: var(--surface-hover);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.66rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s var(--ease-spring);
+}
+
+.hud-replay:hover {
+  border-color: var(--border-hover);
+  transform: translateY(-1px);
 }
 
 /* Top Bar */
@@ -111,6 +292,7 @@ body {
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--surface);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--border);
   font-family: "JetBrains Mono", monospace;
   font-size: 0.7rem;
@@ -127,6 +309,19 @@ body {
   box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.telemetry-coords {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
 .icon-btn {
   display: inline-flex;
   align-items: center;
@@ -135,6 +330,7 @@ body {
   height: 38px;
   border-radius: 12px;
   background: var(--surface);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--border);
   color: var(--text);
   cursor: pointer;
@@ -142,7 +338,6 @@ body {
 }
 
 .icon-btn:hover {
-  transform: translateY(-2px);
   border-color: var(--border-hover);
   background: var(--surface-hover);
 }
@@ -177,7 +372,7 @@ body {
 
 .clock {
   font-family: "JetBrains Mono", monospace;
-  font-size: clamp(3.2rem, 8vw, 5.2rem);
+  font-size: clamp(3.2rem, 8vw, 5.4rem);
   font-weight: 600;
   letter-spacing: -0.04em;
   line-height: 1;
@@ -200,6 +395,7 @@ body {
   gap: 8px;
   padding: 6px 14px 6px 8px;
   background: var(--surface);
+  backdrop-filter: blur(14px);
   border: 1px solid var(--border);
   border-radius: 999px;
   transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s var(--ease-spring);
@@ -257,7 +453,7 @@ body {
   user-select: none;
 }
 
-/* Bento Grid */
+/* Bento Grid with 3D Tilt & Spotlight */
 .bento-grid {
   display: grid;
   grid-template-columns: 1.5fr 1fr;
@@ -265,18 +461,35 @@ body {
 }
 
 .bento-card {
+  position: relative;
+  overflow: hidden;
   background: var(--surface);
+  backdrop-filter: blur(16px);
   border: 1px solid var(--border);
   border-radius: 20px;
   padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  transition: border-color 0.3s ease, transform 0.3s var(--ease-spring);
+  transform-style: preserve-3d;
+  transition: border-color 0.3s ease, transform 0.25s var(--ease-spring);
 }
 
 .bento-card:hover {
   border-color: var(--border-hover);
+}
+
+.card-spotlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), var(--accent-glow), transparent 65%);
+  transition: opacity 0.3s ease;
+}
+
+.bento-card:hover .card-spotlight {
+  opacity: 1;
 }
 
 .card-header {
@@ -325,7 +538,6 @@ body {
 }
 
 .link-tile:hover {
-  transform: translateY(-2px);
   border-color: var(--border-hover);
 }
 
@@ -336,7 +548,7 @@ body {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--surface-solid);
   border: 1px solid var(--border);
   font-family: "JetBrains Mono", monospace;
   font-size: 0.7rem;
@@ -372,7 +584,6 @@ body {
 
 .social-pill:hover {
   border-color: var(--border-hover);
-  transform: translateY(-1px);
 }
 
 @media (max-width: 720px) {
@@ -381,5 +592,8 @@ body {
   }
   .links-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .telemetry-coords {
+    display: none;
   }
 }
