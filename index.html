@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-accent="cyan">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -13,133 +13,158 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- 3D Spatial Particle / Depth Canvas (Awwwards-inspired) -->
+  <!-- 3D Spatial Particle & Constellation Canvas -->
   <canvas id="spatial-canvas" aria-hidden="true"></canvas>
   <div class="bg-grid" aria-hidden="true"></div>
   <div class="bg-glow" aria-hidden="true"></div>
 
-  <!-- Cursor Swarm Overlay (Selection outlines, crosshairs, sparks, agents) -->
+  <!-- Cursor Swarm Overlay -->
   <div id="swarm-layer" class="swarm-layer" aria-hidden="true">
     <svg id="swarm-guides" class="swarm-guides"></svg>
   </div>
 
-  <!-- Progress HUD (CursorSwarm-inspired) -->
-  <aside id="swarm-hud" class="swarm-hud" aria-label="Build telemetry">
-    <div class="hud-dot"></div>
-    <span id="hud-status" class="hud-status">booting agents…</span>
-    <span id="hud-percent" class="hud-percent">0%</span>
-    <button id="replay-btn" class="hud-replay" type="button" title="Replay Cursor Swarm Build">
-      Replay
-    </button>
-  </aside>
-
-  <main class="container">
-    <!-- Top Bar -->
-    <header class="topbar" data-swarm="layout" data-swarm-label="HEADER">
-      <div class="brand">
-        <span class="brand-handle" data-swarm="type">@home</span>
-        <span class="status-pill">
-          <span class="status-dot"></span>
-          <span>ONLINE</span>
-        </span>
+  <div class="app-shell">
+    <!-- Control Sidebar -->
+    <aside class="sidebar" data-swarm="layout" data-swarm-label="SIDEBAR">
+      <div class="sidebar-brand">
+        <div class="brand-mark">
+          <span class="brand-dot"></span>
+          <span class="brand-handle" data-swarm="type">@home</span>
+        </div>
+        <span class="status-pill">ONLINE</span>
       </div>
 
-      <div class="topbar-actions">
-        <span id="telemetry-coords" class="telemetry-coords">X:000 Y:000</span>
-        <button id="theme-toggle" class="icon-btn magnetic" type="button" aria-label="Toggle theme" title="Toggle Dark/Light Mode">
-          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-          </svg>
-          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-          </svg>
+      <div class="sidebar-section">
+        <div class="sidebar-label">APPEARANCE</div>
+        <div class="control-row">
+          <span>Theme</span>
+          <button id="theme-toggle" class="pill-btn magnetic" type="button">
+            <span id="theme-label">Dark</span>
+          </button>
+        </div>
+        <div class="palette-row" role="group" aria-label="Accent color">
+          <button class="swatch active" data-accent-pick="cyan" style="--sw: #38bdf8" title="Electric Cyan"></button>
+          <button class="swatch" data-accent-pick="violet" style="--sw: #a78bfa" title="Violet Pulse"></button>
+          <button class="swatch" data-accent-pick="coral" style="--sw: #fb7185" title="Coral Flare"></button>
+          <button class="swatch" data-accent-pick="mint" style="--sw: #34d399" title="Emerald Mint"></button>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-label">CURSOR SWARM</div>
+        <div class="hud-box">
+          <div class="hud-line">
+            <span class="hud-dot"></span>
+            <span id="hud-status" class="hud-status">booting…</span>
+            <span id="hud-percent" class="hud-percent">0%</span>
+          </div>
+          <div class="hud-bar"><div id="hud-fill" class="hud-fill"></div></div>
+        </div>
+        <div class="control-row">
+          <span>Speed</span>
+          <div class="seg-group">
+            <button class="seg-btn" data-speed="0.7" type="button">0.7×</button>
+            <button class="seg-btn active" data-speed="1" type="button">1×</button>
+            <button class="seg-btn" data-speed="1.6" type="button">1.6×</button>
+          </div>
+        </div>
+        <button id="replay-btn" class="action-btn magnetic" type="button">
+          Replay Swarm Build
         </button>
       </div>
-    </header>
 
-    <!-- Hero: Clock, Greeting & Command Search -->
-    <section class="hero">
-      <div class="clock-wrap" data-swarm="layout" data-swarm-label="CLOCK">
-        <div id="clock" class="clock">00:00</div>
-        <div id="date-greeting" class="date-greeting" data-swarm="type">Good evening · Loading...</div>
+      <div class="sidebar-section sidebar-footer">
+        <div class="sidebar-label">SHORTCUTS</div>
+        <div class="shortcut-list">
+          <div><kbd>/</kbd> Focus search</div>
+          <div><kbd>Esc</kbd> Clear search</div>
+          <div><kbd>R</kbd> Replay swarm</div>
+        </div>
+        <div id="telemetry-coords" class="telemetry-coords">X:000 Y:000</div>
       </div>
+    </aside>
 
-      <form id="search-form" class="search-bar" autocomplete="off" data-swarm="layout" data-swarm-label="SEARCH">
-        <div class="engine-select-wrap">
-          <select id="engine-select" class="engine-select" aria-label="Search engine">
-            <option value="google">Google</option>
-            <option value="duckduckgo">DuckDuckGo</option>
-            <option value="github">GitHub</option>
-            <option value="youtube">YouTube</option>
-          </select>
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Hero: Clock, Greeting & Command Search -->
+      <section class="hero">
+        <div class="clock-wrap" data-swarm="layout" data-swarm-label="CLOCK">
+          <div id="clock" class="clock">00:00</div>
+          <div id="date-greeting" class="date-greeting" data-swarm="type">Good evening · Loading...</div>
         </div>
-        <input
-          id="search-input"
-          class="search-input"
-          type="text"
-          placeholder="Search the web or press / to focus..."
-          aria-label="Search"
-        />
-        <kbd class="search-kbd">/</kbd>
-      </form>
-    </section>
 
-    <!-- Bento Grid with 3D Tilt & Specular Spotlight -->
-    <section class="bento-grid" aria-label="Quick Links">
-      <!-- Quick Links Card -->
-      <div class="bento-card bento-links tilt-card" data-swarm="scan" data-swarm-label="QUICK LAUNCH">
-        <div class="card-spotlight"></div>
-        <div class="card-header">
-          <span class="card-title" data-swarm="type">QUICK LAUNCH</span>
-          <span class="card-meta">6 PINNED</span>
-        </div>
-        <div class="links-grid">
-          <a href="https://github.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
-            <span class="link-icon">GH</span>
-            <span class="link-label">GitHub</span>
-          </a>
-          <a href="https://youtube.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
-            <span class="link-icon">YT</span>
-            <span class="link-label">YouTube</span>
-          </a>
-          <a href="https://figma.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
-            <span class="link-icon">FG</span>
-            <span class="link-label">Figma</span>
-          </a>
-          <a href="https://mail.google.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
-            <span class="link-icon">GM</span>
-            <span class="link-label">Gmail</span>
-          </a>
-          <a href="https://notion.so" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
-            <span class="link-icon">NT</span>
-            <span class="link-label">Notion</span>
-          </a>
-          <a href="https://x.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
-            <span class="link-icon">X</span>
-            <span class="link-label">X / Twitter</span>
-          </a>
-        </div>
-      </div>
+        <form id="search-form" class="search-bar" autocomplete="off" data-swarm="layout" data-swarm-label="SEARCH">
+          <div class="engine-pills" role="group" aria-label="Search engine">
+            <button type="button" class="engine-pill active" data-engine="google">Google</button>
+            <button type="button" class="engine-pill" data-engine="duckduckgo">DDG</button>
+            <button type="button" class="engine-pill" data-engine="github">GitHub</button>
+            <button type="button" class="engine-pill" data-engine="youtube">YouTube</button>
+          </div>
+          <input
+            id="search-input"
+            class="search-input"
+            type="text"
+            placeholder="Search the web or press / to focus..."
+            aria-label="Search"
+          />
+          <kbd class="search-kbd">/</kbd>
+        </form>
+      </section>
 
-      <!-- Studio / Focus Card -->
-      <div class="bento-card bento-focus tilt-card" data-swarm="scan" data-swarm-label="WORKSPACE">
-        <div class="card-spotlight"></div>
-        <div class="card-header">
-          <span class="card-title" data-swarm="type">WORKSPACE</span>
-          <span class="card-badge">READY</span>
+      <!-- Bento Grid -->
+      <section class="bento-grid" aria-label="Quick Links">
+        <div class="bento-card bento-links tilt-card" data-swarm="scan" data-swarm-label="QUICK LAUNCH">
+          <div class="card-spotlight"></div>
+          <div class="card-header">
+            <span class="card-title" data-swarm="type">QUICK LAUNCH</span>
+            <span class="card-meta">6 PINNED</span>
+          </div>
+          <div class="links-grid">
+            <a href="https://github.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
+              <span class="link-icon">GH</span>
+              <span class="link-label">GitHub</span>
+            </a>
+            <a href="https://youtube.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
+              <span class="link-icon">YT</span>
+              <span class="link-label">YouTube</span>
+            </a>
+            <a href="https://figma.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
+              <span class="link-icon">FG</span>
+              <span class="link-label">Figma</span>
+            </a>
+            <a href="https://mail.google.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
+              <span class="link-icon">GM</span>
+              <span class="link-label">Gmail</span>
+            </a>
+            <a href="https://notion.so" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
+              <span class="link-icon">NT</span>
+              <span class="link-label">Notion</span>
+            </a>
+            <a href="https://x.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
+              <span class="link-icon">X</span>
+              <span class="link-label">X / Twitter</span>
+            </a>
+          </div>
         </div>
-        <p class="focus-text" data-swarm="type">
-          Minimalist start page built for speed, keyboard-first navigation, and kinetic motion.
-        </p>
-        <div class="socials-row">
-          <a href="https://github.com" class="social-pill magnetic" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="https://instagram.com" class="social-pill magnetic" target="_blank" rel="noopener noreferrer">Instagram</a>
-          <a href="https://youtube.com" class="social-pill magnetic" target="_blank" rel="noopener noreferrer">YouTube</a>
+
+        <div class="bento-card bento-focus tilt-card" data-swarm="scan" data-swarm-label="STUDIO">
+          <div class="card-spotlight"></div>
+          <div class="card-header">
+            <span class="card-title" data-swarm="type">STUDIO</span>
+            <span class="card-badge">READY</span>
+          </div>
+          <p class="focus-text" data-swarm="type">
+            Kinetic start page with live spatial depth, playful cursor agents, and instant command search.
+          </p>
+          <div class="socials-row">
+            <a href="https://github.com" class="social-pill magnetic" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://instagram.com" class="social-pill magnetic" target="_blank" rel="noopener noreferrer">Instagram</a>
+            <a href="https://youtube.com" class="social-pill magnetic" target="_blank" rel="noopener noreferrer">YouTube</a>
+          </div>
         </div>
-      </div>
-    </section>
-  </main>
+      </section>
+    </main>
+  </div>
 
   <script src="script.js"></script>
 </body>
