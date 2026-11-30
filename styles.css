@@ -163,9 +163,11 @@ svg {
   display: none;
 }
 
+/* inline display:none in the markup keeps the furniture invisible if a stale
+   stylesheet ever loads; the media query is what actually opens it */
 @media (min-width: 1820px) {
   .margins {
-    display: block;
+    display: block !important;
   }
 }
 
