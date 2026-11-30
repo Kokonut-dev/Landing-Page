@@ -196,9 +196,9 @@ svg {
   content: "";
   position: absolute;
   left: -5px;
-  top: calc(46% - 16px);
+  top: calc(46% - 42px);
   width: 11px;
-  height: 32px;
+  height: 84px;
   background: var(--paper);
 }
 
@@ -349,11 +349,16 @@ html.is-ruled .crop {
   stroke: var(--paper);
 }
 
+/* the bubble always hangs back from the hand, toward the empty side of the
+   margin, so it never sits on the page or on the running head */
 .mp-cursor .cursor-say {
-  left: 16px;
+  left: auto;
+  right: 12px;
   top: 27px;
   padding: 3px 7px;
   font-size: 10px;
+  border-bottom-left-radius: 2px;
+  border-bottom-right-radius: 8px;
 }
 
 .mp-cursor.is-hop svg {
@@ -372,28 +377,19 @@ html.is-ruled .crop {
   }
 }
 
-.mp-scrap {
+/* the piece they fight over: a straight line, torn out of the margin rule */
+.mp-line {
   position: absolute;
   top: 0;
   left: 0;
-  width: 22px;
-  height: 30px;
-  border: 1px solid var(--line-strong);
-  background: var(--paper);
+  width: 84px;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--ink);
+  opacity: 0.82;
+  transform-origin: 0 0;
   will-change: transform;
-}
-
-/* the corner folds up, like a piece of paper someone tore off the margin */
-.mp-scrap::after {
-  content: "";
-  position: absolute;
-  right: -1px;
-  top: -1px;
-  width: 0;
-  height: 0;
-  border-top: 7px solid var(--paper);
-  border-left: 7px solid transparent;
-  box-shadow: -1px 1px 0 0 var(--line-strong);
 }
 
 .mp-spark {

@@ -1492,7 +1492,13 @@
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
 
     const CURSOR_PATH = "M5.2 2.2 20 12.3l-7.4 1.1 3.5 7.1-2.9 1.4-3.4-7.1-4.6 4.2z";
-    const LOOP = 15200;
+    const LINE = 84;
+    const LOOP = 16000;
+
+    // The thing they fight over: a straight line, the piece missing from the rule.
+    const lineEl = document.createElement("div");
+    lineEl.className = "mp-line";
+    marginStage.appendChild(lineEl);
 
     function makeCursor(cls) {
       const el = document.createElement("div");
@@ -1500,34 +1506,50 @@
       el.innerHTML =
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + CURSOR_PATH + '"></path></svg>';
       marginStage.appendChild(el);
-      return { el: el, x: 0, y: 0, tx: 0, ty: 0, say: null };
+      return {
+        el: el,
+        svg: el.firstChild,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        tx: 0,
+        ty: 0,
+        heading: 0,
+        said: null,
+        wanderAt: 0,
+        dodgeAt: 0
+      };
     }
 
     const one = makeCursor("is-a");
     const two = makeCursor("is-b");
-
-    const scrap = document.createElement("div");
-    scrap.className = "mp-scrap";
-    marginStage.appendChild(scrap);
-    const scrapPos = { x: 0, y: 0, tx: 0, ty: 0 };
 
     const spark = document.createElement("span");
     spark.className = "mp-spark";
     spark.textContent = "✳";
     marginStage.appendChild(spark);
 
+    // the stick: a grip point and an angle, both on springs
+    const stick = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, a: Math.PI / 2, av: 0, at: Math.PI / 2 };
+
     let playing = false;
     let t0 = 0;
     let step = 0;
-    let lastWander = 0;
+    let last = 0;
     let side = "left";
     let locked = false;
     let follow = true;
     let dropped = false;
+    let carrier = null;
     let runner = one;
     let chaser = two;
-    let carrier = null;
+    let swing = null;
     const steps = [];
+
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : v > hi ? hi : v;
+    }
 
     function bounds(forSide) {
       const w = window.innerWidth;
@@ -1535,8 +1557,6 @@
       const half = Math.max(0, (w - 1600) / 2);
       const top = 78;
       const tall = Math.max(0, h - 156);
-      // Play around the notch the scrap sits in, not the whole margin: a compact
-      // field reads better than two cursors crossing a metre of paper.
       const notchY = top + tall * 0.46;
       const spread = Math.min(300, Math.max(140, tall * 0.28));
       const minY = Math.max(140, notchY - spread);
@@ -1563,29 +1583,45 @@
       };
     }
 
-    function home() {
+    function notch() {
       const b = bounds(side);
-      return { x: b.ruleX - 11, y: b.ruleTop + b.tall * 0.46 - 15 };
+      return { x: b.ruleX - 1, y: b.ruleTop + b.tall * 0.46 - LINE / 2 };
     }
 
-    function placeScrap() {
-      const spot = home();
-      scrapPos.x = scrapPos.tx = spot.x;
-      scrapPos.y = scrapPos.ty = spot.y;
-      scrap.style.transform = "translate3d(" + spot.x + "px," + spot.y + "px,0)";
+    function restLine() {
+      const n = notch();
+      stick.x = stick.tx = n.x;
+      stick.y = stick.ty = n.y;
+      stick.vx = stick.vy = 0;
+      stick.a = stick.at = Math.PI / 2;
+      stick.av = 0;
+      paintLine();
+    }
+
+    // the bubble rides along with the hand; this keeps it on the paper when the
+    // hand drifts toward an edge
+    function placeSay(c) {
+      if (!c.said || !c.saidW) return;
+      const left = c.x + 6 - c.saidW;
+      const x = clamp(left, 6, Math.max(6, window.innerWidth - 6 - c.saidW));
+      const dx = Math.round(x - left);
+      // note: `translate`, not `transform` — the say-in animation owns transform
+      c.said.style.translate = dx ? dx + "px" : "";
     }
 
     function say(who, text, ms) {
-      if (who.say) who.say.remove();
+      if (who.said) who.said.remove();
       const node = document.createElement("span");
       node.className = "cursor-say";
       node.textContent = text;
       who.el.appendChild(node);
-      who.say = node;
+      who.said = node;
+      who.saidW = node.getBoundingClientRect().width;
+      placeSay(who);
       window.setTimeout(() => {
-        if (who.say === node) {
+        if (who.said === node) {
           node.remove();
-          who.say = null;
+          who.said = null;
         }
       }, ms || 1400);
     }
@@ -1616,149 +1652,213 @@
       const b = bounds(side);
       runner.tx = b.minX + Math.random() * (b.maxX - b.minX);
       runner.ty = b.minY + Math.random() * (b.maxY - b.minY);
-      lastWander = now;
+      runner.wanderAt = now;
+    }
+
+    // a hand doesn't turn on a point: it leans and overshoots a little
+    function dodge(c, from) {
+      const b = bounds(side);
+      const dx = c.x - from.x;
+      const dy = c.y - from.y;
+      const d = Math.hypot(dx, dy) || 1;
+      c.tx = clamp(c.x + (dx / d) * 190, b.minX, b.maxX);
+      c.ty = clamp(c.y + (dy / d) * 190, b.minY, b.maxY);
+      c.vx += (dx / d) * 280;
+      c.vy += (dy / d) * 280;
+    }
+
+    function seek(c, dt, w, z, vmax) {
+      const k = w * w;
+      const damp = 2 * z * w;
+      c.vx += ((c.tx - c.x) * k - c.vx * damp) * dt;
+      c.vy += ((c.ty - c.y) * k - c.vy * damp) * dt;
+      const sp = Math.hypot(c.vx, c.vy);
+      if (sp > vmax) {
+        c.vx *= vmax / sp;
+        c.vy *= vmax / sp;
+      }
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      if (sp > 40) c.heading = Math.atan2(c.vy, c.vx);
+    }
+
+    function paintCursor(c, now, phase) {
+      const sp = Math.hypot(c.vx, c.vy);
+      // a hand is never completely still: a tremor while it moves, a slow
+      // drift while it waits
+      const tremor = sp > 70 ? Math.sin(now / 68 + phase) * Math.min(1.1, sp * 0.0035) : 0;
+      const idleX = sp < 40 ? Math.sin(now / 1400 + phase) * 0.9 : 0;
+      const idleY = sp < 40 ? Math.cos(now / 1700 + phase) * 0.7 : 0;
+      c.el.style.transform =
+        "translate3d(" + (c.x + idleX).toFixed(1) + "px," +
+        (c.y + tremor + idleY).toFixed(1) + "px,0)";
+      c.svg.style.transform = "rotate(" + clamp(c.vx * 0.011, -9, 9).toFixed(2) + "deg)";
+    }
+
+    function paintLine() {
+      lineEl.style.transform =
+        "translate3d(" + stick.x.toFixed(1) + "px," + stick.y.toFixed(1) + "px,0) rotate(" +
+        stick.a.toFixed(3) + "rad)";
+    }
+
+    function tip() {
+      return { x: stick.x + Math.cos(stick.a) * LINE, y: stick.y + Math.sin(stick.a) * LINE };
+    }
+
+    function segDist(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = dx * dx + dy * dy || 1;
+      let t = ((px - x1) * dx + (py - y1) * dy) / len;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+    }
+
+    function landHit(victim, point) {
+      burst(point.x, point.y);
+      const b = bounds(side);
+      const dx = victim.x + 9 - stick.x;
+      const dy = victim.y + 9 - stick.y;
+      const d = Math.hypot(dx, dy) || 1;
+      victim.vx += (dx / d) * 1150;
+      victim.vy += (dy / d) * 950;
+      victim.tx = clamp(victim.x + (dx / d) * 210, b.minX, b.maxX);
+      victim.ty = clamp(victim.y + (dy / d) * 210, b.minY, b.maxY);
+      hop(victim);
+      say(victim, "ow", 1300);
+    }
+
+    function startSwing(now, victim, hard) {
+      if (carrier) {
+        carrier.tx = carrier.x;
+        carrier.ty = carrier.y;
+      }
+      const aim = Math.atan2(victim.y + 9 - stick.y, victim.x + 9 - stick.x);
+      swing = { t0: now, aim: aim, victim: victim, hard: hard, done: false };
+      if (!hard) {
+        // it whistles past: the other one has already moved
+        follow = false;
+        dodge(victim, { x: stick.x, y: stick.y });
+        say(victim, "ha", 1000);
+      }
     }
 
     function enter(now) {
       const b = bounds(side);
       one.x = b.minX + (b.maxX - b.minX) * 0.3;
-      one.y = window.innerHeight + 40;
-      two.x = one.x + 54;
-      two.y = window.innerHeight + 96;
+      one.y = window.innerHeight + 60;
+      two.x = one.x + 58;
+      two.y = window.innerHeight + 130;
+      one.vx = one.vy = two.vx = two.vy = 0;
       runner = one;
       chaser = two;
       carrier = null;
+      dropped = false;
       locked = false;
       follow = true;
+      swing = null;
       wander(now);
       chaser.tx = runner.x;
       chaser.ty = runner.y;
+      restLine();
+      paintCursor(one, now, 0);
+      paintCursor(two, now, 2.1);
     }
 
     steps.push({ at: 0, run: (now) => enter(now) });
     steps.push({ at: 700, run: (now) => wander(now) });
     steps.push({
-      at: 4800,
+      at: 4700,
       run: () => {
         locked = true;
-        const spot = home();
-        runner.tx = spot.x + 12;
-        runner.ty = spot.y + 6;
+        const n = notch();
+        runner.tx = n.x + 12;
+        runner.ty = n.y + 34;
       }
     });
     steps.push({
-      at: 5900,
-      run: () => {
+      at: 5650,
+      run: (now) => {
+        // it takes the line out of the rule and runs with it
         carrier = runner;
+        dropped = false;
         say(chaser, "hey —", 1100);
         const b = bounds(side);
-        runner.tx = b.minX + (b.maxX - b.minX) * 0.5;
-        runner.ty = b.minY + 26;
+        runner.tx = b.minX + (b.maxX - b.minX) * 0.55;
+        runner.ty = b.minY + 30;
+        runner.wanderAt = now;
       }
     });
     steps.push({
-      at: 7300,
+      at: 6800,
       run: () => {
         const b = bounds(side);
-        runner.tx = b.maxX - 8;
-        runner.ty = b.minY + 8;
+        runner.tx = b.maxX - 10;
+        runner.ty = b.minY + 14;
       }
     });
+    steps.push({ at: 7300, run: (now) => startSwing(now, chaser, false) });
     steps.push({
-      at: 8100,
+      at: 7750,
       run: () => {
-        const mx = (runner.x + chaser.x) / 2;
-        const my = (runner.y + chaser.y) / 2 - 6;
-        burst(mx, my);
-        hop(runner);
-        hop(chaser);
+        // having ducked, it goes straight back for the line
+        follow = false;
+        chaser.tx = stick.x + 32;
+        chaser.ty = stick.y + 24;
+      }
+    });
+    steps.push({ at: 8100, run: (now) => startSwing(now, chaser, true) });
+    steps.push({
+      at: 9100,
+      run: () => {
+        // the line is let go and settles on the floor of the margin
+        const b = bounds(side);
         carrier = null;
         dropped = true;
+        stick.tx = clamp(stick.x + 26, b.minX, b.maxX);
+        stick.ty = b.maxY - 8;
         say(runner, "mine", 1500);
-        say(chaser, "ow", 1200);
-        const b = bounds(side);
-        runner.tx = b.minX + 10;
-        runner.ty = b.maxY - 10;
-        chaser.tx = b.maxX;
-        chaser.ty = b.maxY - 24;
-        scrapPos.tx = Math.min(b.maxX - 8, Math.max(b.minX + 8, mx + 34));
-        scrapPos.ty = b.maxY - 6;
       }
     });
     steps.push({
-      at: 10300,
+      at: 10400,
+      run: () => {
+        const chaserAt = { x: stick.tx, y: stick.ty };
+        chaser.tx = chaserAt.x - 10;
+        chaser.ty = chaserAt.y - 12;
+        follow = false;
+      }
+    });
+    steps.push({
+      at: 11400,
       run: () => {
         carrier = chaser;
-        follow = false;
         dropped = false;
-        say(chaser, "got it", 1200);
-        const b = bounds(side);
-        chaser.tx = scrapPos.x - 8;
-        chaser.ty = scrapPos.y - 10;
-        runner.tx = b.maxX - 10;
-        runner.ty = b.minY + 30;
+        say(chaser, "got it", 1100);
+        const n = notch();
+        chaser.tx = n.x + 14;
+        chaser.ty = n.y + 30;
       }
     });
     steps.push({
-      at: 11500,
+      at: 13200,
       run: () => {
-        // still carrying it, but back to the rule it came from
-        const spot = home();
-        const b = bounds(side);
-        chaser.tx = spot.x + 14;
-        chaser.ty = spot.y + 8;
-        runner.tx = b.maxX - 12;
-        runner.ty = b.maxY - 34;
-      }
-    });
-    steps.push({
-      at: 12900,
-      run: () => {
+        // it goes back in the rule, and the loser has opinions
         carrier = null;
-        dropped = false;
-        say(runner, "hmph", 1100);
+        follow = false;
+        say(runner, "hmph", 1200);
       }
     });
     steps.push({
-      at: 13600,
+      at: 14300,
       run: () => {
         const swap = runner;
         runner = chaser;
         chaser = swap;
         locked = false;
         follow = true;
-        const b = bounds(side);
-        runner.tx = b.minX + (b.maxX - b.minX) * 0.4;
-        runner.ty = b.minY + (b.maxY - b.minY) * 0.4;
       }
     });
-
-    function ease(cursor, k) {
-      cursor.x += (cursor.tx - cursor.x) * k;
-      cursor.y += (cursor.ty - cursor.y) * k;
-      const wobble = Math.sin((performance.now() - t0) / 240 + (cursor === one ? 0 : 1.9)) * 0.9;
-      cursor.el.style.transform =
-        "translate3d(" + cursor.x.toFixed(1) + "px," + (cursor.y + wobble).toFixed(1) + "px,0)";
-    }
-
-    function cycle(now) {
-      if (one.say) one.say.remove();
-      if (two.say) two.say.remove();
-      one.say = two.say = null;
-      side = side === "left" ? "right" : "left";
-      step = 0;
-      t0 = now;
-      enter(now);
-      placeScrap();
-    }
-
-    function begin(now) {
-      playing = true;
-      placeScrap();
-      enter(now);
-      t0 = now + 1400;
-      window.setTimeout(() => marginStage.classList.add("is-on"), 700);
-    }
 
     function frame(now) {
       if (window.innerWidth < 1820) return;
@@ -1767,6 +1867,11 @@
         begin(now);
         return;
       }
+
+      let dt = last ? (now - last) / 1000 : 0.016;
+      last = now;
+      if (dt > 0.05) dt = 0.05;
+      if (dt <= 0) return;
 
       const t = now - t0;
       if (t < 0) return;
@@ -1781,31 +1886,117 @@
         return;
       }
 
+      const b = bounds(side);
+
       if (follow) {
-        chaser.tx = runner.x - 15;
-        chaser.ty = runner.y - 10;
+        chaser.tx = clamp(runner.x + runner.vx * 0.14 - 17, b.minX, b.maxX);
+        chaser.ty = clamp(runner.y + runner.vy * 0.14 - 13, b.minY, b.maxY);
       }
 
-      if (!locked && now - lastWander > 1150) wander(now);
+      if (!locked && now - runner.wanderAt > 1100) wander(now);
 
-      ease(runner, 0.105);
-      ease(chaser, 0.085);
+      // being chased makes you flinch away from the hand
+      if (!swing && now - runner.dodgeAt > 420) {
+        const gap = Math.hypot(chaser.x - runner.x, chaser.y - runner.y);
+        if (gap < 104) {
+          dodge(runner, chaser);
+          runner.dodgeAt = now;
+        }
+      }
+
+      if (swing) {
+        const st = now - swing.t0;
+        if (st < 150) {
+          stick.at = swing.aim - 1.95;
+        } else if (st < 420) {
+          stick.at = swing.aim + (swing.hard ? 1.05 : 0.45);
+          if (!swing.done && st > 200) {
+            const point = tip();
+            const far = segDist(
+              swing.victim.x + 9,
+              swing.victim.y + 9,
+              stick.x,
+              stick.y,
+              point.x,
+              point.y
+            );
+            if (far < 24 || (swing.hard && st > 380)) {
+              swing.done = true;
+              if (swing.hard) landHit(swing.victim, point);
+            }
+          }
+        } else if (st > 700) {
+          swing = null;
+        }
+      } else if (carrier) {
+        stick.at = carrier.heading + 2.45;
+      } else if (dropped) {
+        stick.at = 0.12;
+      } else {
+        const n = notch();
+        stick.tx = n.x;
+        stick.ty = n.y;
+        stick.at = Math.PI / 2;
+      }
 
       if (carrier) {
-        scrapPos.tx = carrier.x + 13;
-        scrapPos.ty = carrier.y + 7;
-      } else if (!dropped) {
-        // nobody is holding it: it drifts back to the notch it came from
-        const back = home();
-        scrapPos.tx = back.x;
-        scrapPos.ty = back.y;
+        stick.tx = carrier.x + 9;
+        stick.ty = carrier.y + 17;
       }
-      scrapPos.x += (scrapPos.tx - scrapPos.x) * 0.17;
-      scrapPos.y += (scrapPos.ty - scrapPos.y) * 0.17;
-      const tilt = carrier ? (carrier === runner ? 10 : -10) : 0;
-      scrap.style.transform =
-        "translate3d(" + scrapPos.x.toFixed(1) + "px," + scrapPos.y.toFixed(1) + "px,0) rotate(" +
-        tilt + "deg)";
+
+      // grip: a looser spring than the hand, so the line trails behind it
+      const gw = carrier ? 17 : 12;
+      const gz = carrier ? 0.72 : 0.95;
+      stick.vx += ((stick.tx - stick.x) * gw * gw - stick.vx * 2 * gz * gw) * dt;
+      stick.vy += ((stick.ty - stick.y) * gw * gw - stick.vy * 2 * gz * gw) * dt;
+      stick.x += stick.vx * dt;
+      stick.y += stick.vy * dt;
+
+      // angle: softer when carried, whip-fast during a swing
+      let delta = stick.at - stick.a;
+      delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+      const aw = swing ? 27 : 13;
+      const az = swing ? 0.6 : 0.85;
+      stick.av += (delta * aw * aw - stick.av * 2 * az * aw) * dt;
+      stick.a += stick.av * dt;
+      if (stick.a > Math.PI) stick.a -= Math.PI * 2;
+      else if (stick.a < -Math.PI) stick.a += Math.PI * 2;
+
+      seek(runner, dt, 12.5, 0.92, 1500);
+      seek(chaser, dt, 10.5, 0.95, 1300);
+
+      // the paper ends: a flung hand stops at the edge instead of leaving it
+      const edgeX = window.innerWidth - 20;
+      const edgeY = window.innerHeight - 20;
+      [runner, chaser].forEach((c) => {
+        if (c.x > edgeX) { c.x = edgeX; c.vx = Math.min(c.vx, 0); }
+        else if (c.x < 4) { c.x = 4; c.vx = Math.max(c.vx, 0); }
+        if (c.y > edgeY) { c.y = edgeY; c.vy = Math.min(c.vy, 0); }
+        else if (c.y < 4) { c.y = 4; c.vy = Math.max(c.vy, 0); }
+      });
+
+      paintCursor(runner, now, 0);
+      paintCursor(chaser, now, 2.1);
+      placeSay(runner);
+      placeSay(chaser);
+      paintLine();
+    }
+
+    function begin(now) {
+      playing = true;
+      enter(now);
+      t0 = now + 1400;
+      window.setTimeout(() => marginStage.classList.add("is-on"), 700);
+    }
+
+    function cycle(now) {
+      if (one.said) one.said.remove();
+      if (two.said) two.said.remove();
+      one.said = two.said = null;
+      side = side === "left" ? "right" : "left";
+      step = 0;
+      t0 = now;
+      enter(now);
     }
 
     function reset() {
@@ -1813,11 +2004,13 @@
       carrier = null;
       dropped = false;
       follow = true;
-      step = 0;
       locked = false;
-      if (one.say) one.say.remove();
-      if (two.say) two.say.remove();
-      one.say = two.say = null;
+      swing = null;
+      step = 0;
+      last = 0;
+      if (one.said) one.said.remove();
+      if (two.said) two.said.remove();
+      one.said = two.said = null;
       marginStage.classList.remove("is-on");
     }
 
