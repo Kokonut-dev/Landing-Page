@@ -1,8 +1,9 @@
 # Kokonut — Home base
 
-A quiet personal start page. Everything on it is typed in, character by
-character, by three cursor agents the first time it enters the viewport — then
-taken apart again if you scroll back up.
+A quiet personal start page: search, six places, and a note that stays in your
+browser. The copy is typed in, character by character, by three cursor agents
+the first time it enters the viewport — then taken apart again if you scroll
+back up.
 
 ## Run it
 
@@ -16,25 +17,44 @@ python3 -m http.server 8000
 
 | File | What it does |
 | --- | --- |
-| `index.html` | The page: greeting, clock, search, six quick links, footer. Elements marked `data-build="type"` get typed; everything else is framed and revealed. |
+| `index.html` | The page: search, six places, scratch note, colophon. Elements marked `data-build="type"` get typed, `"reveal"` gets framed, `"panel"` gets framed as a block; anything inside `data-static` is printed immediately. |
 | `styles.css` | Paper & ink editorial system: warm paper, oversized serif, hairline rules, film grain, midnight theme, and the depth field the page scrolls through. |
-| `script.js` | The construction engine: cursor agents, measurement frames, character-by-character typing, scroll-linked deconstruction, progress HUD. |
+| `script.js` | The construction engine (cursor agents, measurement frames, typed text, scroll-linked deconstruction), plus the keyboard model, search, pins and scratch note. |
 
 ## The page
 
-- Greeting that follows the hour, live clock, city and date.
-- Search across Google, DuckDuckGo, GitHub and YouTube.
-- Six pinned links.
-- `/` focus search, `Esc` clear, `r` rebuild, `Alt` + `S` skip to finished.
-- Theme toggle in the header (paper / midnight); the choice is remembered.
-- `prefers-reduced-motion` shows the finished page immediately.
+One screen holds the things you actually open a tab to do:
+
+- **Search** — the hero. Four engines (Google, DuckDuckGo, GitHub, YouTube); your
+  pick is remembered. The field is live from the first frame, before anything
+  has finished being drawn.
+- **Six places** — one bordered grid, one key each: press `1`–`6` to go, or
+  click. They navigate in place, the way a speed dial should; `⌘`/`ctrl`-click
+  still opens a new tab.
+- **A clock** — top right, the only place the time appears.
+- **Scratch** — one note that lives in `localStorage` and survives the tab
+  closing. No account, no sync, nothing leaves the browser.
+- **Colophon** — how the page is made, the keyboard map, the source link.
+
+### Keys
+
+| Key | Does |
+| --- | --- |
+| any letter | starts a search — the page is a start page, so the first thing you type is the first thing it does |
+| `/` | focus search (needed before a query that starts with a digit) |
+| `1`–`6` | open that place |
+| `esc` | clear and let go of the field |
+| `alt`+`r` | rebuild the page |
+| `alt`+`s` | skip the build |
+| theme toggle | paper / midnight, remembered |
 
 ## The build
 
-The page starts as a blank sheet. Nothing is pre-rendered, ghosted or hinted at:
-each element is at `opacity: 0` (text is split per character, also at zero)
-until an agent has framed it and written it. The only things alive at load are
-the rule at the top and the progress line in the corner.
+The content starts as a blank sheet: the hero line and the six place names are
+split per character and sit at zero until an agent has framed them and written
+them. The chrome — wordmark, clock, theme toggle, the shortcut hints, each pin's
+number and description — is printed immediately, so the page is usable at 0 ms
+and only the things worth watching are drawn.
 
 - Agents fly in from off-screen, frame the element with an SVG stroke, then
   either type its text character by character (with a live caret) or ink it in.
@@ -66,6 +86,41 @@ the rule at the top and the progress line in the corner.
 - Idle agents park as dimmed, tag-less cursors while work waits below the fold.
   They bump into each other (spring knock-back, a spark, the odd remark) and
   bicker in short speech bubbles, two voices at most.
+
+## Why it looks like this
+
+A start page lives or dies on the first three seconds, so the layout was rebuilt
+around what people actually do on one — and around what the popular dashboards
+get wrong.
+
+- **The task moved above the fold.** Research on landing pages keeps finding
+  that attention collapses at the fold (~57% above it, ~74% in the first two
+  screens, NN/g). This page used to open with a poster: a two-line display
+  greeting, a paragraph about itself, and a spec-sheet of Now/Where/Date — the
+  search box sat below all of it. Now the search *is* the display type, first
+  thing under the chrome, with the six places immediately beneath it.
+- **Nothing blocks the first action.** New-tab dashboards get criticised for
+  exactly this — extensions where focus lands on the wrong thing, pages that
+  take a beat to become usable. The build animation here is the identity, but it
+  never owns the search: the input is live at 0 ms, typing anywhere lands in it,
+  `1`–`6` work while the page is still half-drawn, and the chrome and the
+  speed-dial labels are printed instantly. Only the hero line and the six names
+  are typed, and the first screen builds at 1.75× pace before settling.
+- **One clear thing per screen.** iGoogle died of widget bloat, and today's
+  dashboard extensions get the same note in reviews ("dense grid you configure
+  before it looks like anything", "make turning off everything easier"). So
+  there is no widget grid: search, six places, one clock. Everything else is on
+  the second screen and quieter.
+- **Speed dials are only fast if they are reachable.** Vivaldi and Opera users
+  ask for number-key access to their dials for a reason — a chunk of pixels you
+  have to aim at is slower than a key. Each pin carries its key.
+- **Say it once.** The time used to appear three times and the city twice. Now
+  each fact has one home.
+- **Keep the exit cheap.** Pins navigate in place instead of opening a new tab,
+  so a start page never leaves orphans behind.
+
+What stayed: paper and ink, display serif against mono caps, hairline rules, and
+text that is typed by a hand rather than faded in.
 
 ## The scroll
 

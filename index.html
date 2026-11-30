@@ -6,7 +6,7 @@
   <title>Kokonut — Home base</title>
   <meta
     name="description"
-    content="A quiet personal start page for the six tabs I open every day."
+    content="A quiet personal start page: search, six places you actually open, and a scratch note that stays in this browser."
   />
   <meta name="theme-color" content="#f1ece3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,62 +37,36 @@
 
   <div class="shell">
     <header class="topbar">
-      <a class="wordmark" href="#top" data-build="reveal" aria-label="Kokonut, back to top">
+      <a class="wordmark" href="#top" aria-label="Kokonut, back to top">
         <span class="wordmark-star" aria-hidden="true">✳</span>Kokonut
       </a>
 
-      <div class="topbar-meta" data-build="reveal">
+      <div class="topbar-meta">
         <span class="meta-city">Amsterdam, NL</span>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <span class="meta-date" id="top-date">—</span>
         <span class="meta-sep" aria-hidden="true">·</span>
         <time id="clock" class="meta-time">00:00</time>
       </div>
 
-      <nav class="topbar-nav" aria-label="Sections">
-        <a class="nav-link" href="#index" data-build="reveal">Index</a>
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" data-build="reveal">
+      <div class="topbar-nav">
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">
           <span id="theme-label">Midnight</span>
         </button>
-      </nav>
+      </div>
     </header>
 
     <main id="top">
       <!-- ───────────────────────────── hero ───────────────────────────── -->
       <section class="hero">
-        <p class="eyebrow" data-build="type">
-          <span class="eyebrow-rule" aria-hidden="true"></span><span class="eyebrow-text">Home base — a personal start page</span>
+        <p class="eyebrow" data-build="reveal">
+          <span class="eyebrow-rule" aria-hidden="true"></span><span class="eyebrow-text">Home base — <span id="greeting">Good evening.</span></span>
         </p>
 
-        <h1 class="hero-title">
-          <span class="line" id="greeting" data-build="type">Good evening.</span>
-          <span class="line line-italic" data-build="type">Start anywhere.</span>
-        </h1>
-
-        <div class="hero-grid">
-          <p class="hero-lede" data-build="type">
-            A quiet page for the six tabs I open every day. Search the web, jump
-            somewhere useful, or just look at the time for a while.
-          </p>
-
-          <div class="hero-facts" data-build="reveal">
-            <div class="fact">
-              <span class="fact-label">Now</span>
-              <span class="fact-value" id="hero-time">—:—</span>
-            </div>
-            <div class="fact">
-              <span class="fact-label">Where</span>
-              <span class="fact-value">Amsterdam, NL</span>
-            </div>
-            <div class="fact">
-              <span class="fact-label">Date</span>
-              <span class="fact-value" id="hero-date">—</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- search -->
+        <!-- the one job: search, live from the first frame -->
         <form class="search-block" id="search-form" role="search" autocomplete="off">
           <div class="search-head">
-            <label class="search-label" for="search-input" data-build="type">Search the web</label>
+            <label class="search-label" id="search-label-text" for="search-input" data-build="reveal">Search the web</label>
             <div class="engine-pills" data-build="reveal" role="group" aria-label="Search engine">
               <button class="engine-pill is-active" type="button" data-engine="google">Google</button>
               <button class="engine-pill" type="button" data-engine="duckduckgo">DuckDuckGo</button>
@@ -101,13 +75,13 @@
             </div>
           </div>
 
-          <div class="search-bar" data-build="panel">
+          <div class="search-bar" id="search-bar">
+            <span class="search-ghost" data-build="type" aria-hidden="true">Type anything, or press /</span>
             <input
               class="search-input"
               id="search-input"
               type="text"
               name="q"
-              placeholder="Type anything, or press /"
               aria-label="Search query"
             />
             <button class="search-submit" type="submit" aria-label="Run search">
@@ -117,86 +91,107 @@
             </button>
           </div>
 
-          <div class="search-foot" data-build="type">
-            <span><kbd>/</kbd> focus</span>
+          <div class="search-foot">
+            <span><kbd>/</kbd> or just start typing</span>
+            <span><kbd>1</kbd>–<kbd>6</kbd> open a place</span>
             <span><kbd>esc</kbd> clear</span>
-            <span><kbd>r</kbd> rebuild</span>
+            <span><kbd>alt</kbd>+<kbd>r</kbd> rebuild</span>
           </div>
         </form>
+
+        <!-- the six places, one key each -->
+        <nav class="pins" aria-label="Quick launch">
+          <a class="pin" href="https://github.com" data-build="type" data-pin="1">
+            <span class="pin-top" data-static>
+              <span class="pin-num">01</span>
+              <span class="pin-key" aria-hidden="true">1</span>
+            </span>
+            <span class="pin-name">GitHub</span>
+            <span class="pin-desc" data-static>Code, issues, reviews</span>
+          </a>
+          <a class="pin" href="https://youtube.com" data-build="type" data-pin="2">
+            <span class="pin-top" data-static>
+              <span class="pin-num">02</span>
+              <span class="pin-key" aria-hidden="true">2</span>
+            </span>
+            <span class="pin-name">YouTube</span>
+            <span class="pin-desc" data-static>Talks and long watches</span>
+          </a>
+          <a class="pin" href="https://figma.com" data-build="type" data-pin="3">
+            <span class="pin-top" data-static>
+              <span class="pin-num">03</span>
+              <span class="pin-key" aria-hidden="true">3</span>
+            </span>
+            <span class="pin-name">Figma</span>
+            <span class="pin-desc" data-static>Files, frames, prototypes</span>
+          </a>
+          <a class="pin" href="https://mail.google.com" data-build="type" data-pin="4">
+            <span class="pin-top" data-static>
+              <span class="pin-num">04</span>
+              <span class="pin-key" aria-hidden="true">4</span>
+            </span>
+            <span class="pin-name">Gmail</span>
+            <span class="pin-desc" data-static>Inbox, ideally empty</span>
+          </a>
+          <a class="pin" href="https://notion.so" data-build="type" data-pin="5">
+            <span class="pin-top" data-static>
+              <span class="pin-num">05</span>
+              <span class="pin-key" aria-hidden="true">5</span>
+            </span>
+            <span class="pin-name">Notion</span>
+            <span class="pin-desc" data-static>Notes and reading list</span>
+          </a>
+          <a class="pin" href="https://x.com" data-build="type" data-pin="6">
+            <span class="pin-top" data-static>
+              <span class="pin-num">06</span>
+              <span class="pin-key" aria-hidden="true">6</span>
+            </span>
+            <span class="pin-name">X</span>
+            <span class="pin-desc" data-static>Short posts, loud opinions</span>
+          </a>
+        </nav>
       </section>
 
-      <!-- ───────────────────────────── index ──────────────────────────── -->
+      <!-- ───────────────────────────── workshop ───────────────────────── -->
       <section class="section" id="index">
         <div class="section-head" data-build="type">
-          <h2 class="section-label"><span class="section-label-text">Quick launch</span></h2>
-          <span class="section-note">Six places, pinned by hand</span>
+          <h2 class="section-label"><span class="section-label-text">Scratch</span></h2>
+          <span class="section-note">Stays in this browser, nothing to sign into</span>
         </div>
 
-        <div class="entry-list">
-          <a class="entry" href="https://github.com" target="_blank" rel="noopener noreferrer" data-build="type">
-            <span class="entry-num">01</span>
-            <span class="entry-name">GitHub</span>
-            <span class="entry-desc">Code, issues, reviews</span>
-            <span class="entry-arrow" aria-hidden="true">↗</span>
-          </a>
-          <a class="entry" href="https://youtube.com" target="_blank" rel="noopener noreferrer" data-build="type">
-            <span class="entry-num">02</span>
-            <span class="entry-name">YouTube</span>
-            <span class="entry-desc">Talks and long watches</span>
-            <span class="entry-arrow" aria-hidden="true">↗</span>
-          </a>
-          <a class="entry" href="https://figma.com" target="_blank" rel="noopener noreferrer" data-build="type">
-            <span class="entry-num">03</span>
-            <span class="entry-name">Figma</span>
-            <span class="entry-desc">Files, frames, prototypes</span>
-            <span class="entry-arrow" aria-hidden="true">↗</span>
-          </a>
-          <a class="entry" href="https://mail.google.com" target="_blank" rel="noopener noreferrer" data-build="type">
-            <span class="entry-num">04</span>
-            <span class="entry-name">Gmail</span>
-            <span class="entry-desc">Inbox, ideally empty</span>
-            <span class="entry-arrow" aria-hidden="true">↗</span>
-          </a>
-          <a class="entry" href="https://notion.so" target="_blank" rel="noopener noreferrer" data-build="type">
-            <span class="entry-num">05</span>
-            <span class="entry-name">Notion</span>
-            <span class="entry-desc">Notes and reading list</span>
-            <span class="entry-arrow" aria-hidden="true">↗</span>
-          </a>
-          <a class="entry" href="https://x.com" target="_blank" rel="noopener noreferrer" data-build="type">
-            <span class="entry-num">06</span>
-            <span class="entry-name">X</span>
-            <span class="entry-desc">Short posts, loud opinions</span>
-            <span class="entry-arrow" aria-hidden="true">↗</span>
-          </a>
+        <div class="scratch" data-build="panel">
+          <label class="sr-only" for="scratch">Scratch note</label>
+          <textarea
+            class="scratch-input"
+            id="scratch"
+            rows="1"
+            spellcheck="false"
+            placeholder="Hold a thought here — it survives the tab closing."
+          ></textarea>
+          <span class="scratch-status" id="scratch-status" role="status" aria-live="polite"></span>
+        </div>
+
+        <div class="colophon" data-build="reveal">
+          <div class="colo">
+            <span class="foot-label">Built by hand</span>
+            <p>Every character on this page is typed by a cursor. <span class="nowrap"><button class="footer-replay" id="replay-btn" type="button">Run it again</button> <kbd>alt</kbd>+<kbd>r</kbd></span></p>
+          </div>
+          <div class="colo">
+            <span class="foot-label">Keyboard first</span>
+            <p><kbd>1</kbd>–<kbd>6</kbd> open a place, <kbd>/</kbd> search, <kbd>esc</kbd> clear, <kbd>alt</kbd>+<kbd>s</kbd> skip the build.</p>
+          </div>
+          <div class="colo">
+            <span class="foot-label">Nothing to load</span>
+            <p>Vanilla JS, no build step, no images, no tracking. <a class="footer-link" href="https://github.com/Kokonut-dev">Source ↗</a></p>
+          </div>
         </div>
       </section>
 
       <!-- ───────────────────────────── footer ─────────────────────────── -->
       <footer class="footer">
-        <div class="footer-top">
-          <p class="footer-word" data-build="type">Kokonut</p>
-          <div class="footer-aside" data-build="type">
-            <p>A start page for<br />the first tab of the day.</p>
-            <a class="footer-link" href="https://github.com/Kokonut-dev" target="_blank" rel="noopener noreferrer">
-              github.com/Kokonut-dev ↗
-            </a>
-          </div>
-        </div>
-
-        <div class="footer-grid" data-build="reveal">
-          <div class="foot-item">
-            <span class="foot-label">Local time</span>
-            <span id="footer-time">—:—</span>
-          </div>
-          <div class="foot-item">
-            <span class="foot-label">Built with</span>
-            <span>Vanilla JS · no build step</span>
-          </div>
-          <div class="foot-item">
-            <span class="foot-label">Rebuild</span>
-            <button class="footer-replay" id="footer-replay" type="button">Run it again <kbd>r</kbd></button>
-          </div>
+        <p class="footer-line" data-build="type">Kokonut — a start page for the first tab of the day.</p>
+        <div class="footer-right" data-build="reveal">
+          <button class="footer-replay" id="footer-replay" type="button">Rebuild <kbd>alt</kbd>+<kbd>r</kbd></button>
         </div>
       </footer>
     </main>
@@ -214,6 +209,7 @@
   <noscript>
     <style>
       [data-build] { opacity: 1 !important; }
+      .ch { opacity: 1 !important; }
       .build-hud, .swarm-layer, .progress-rail { display: none !important; }
     </style>
   </noscript>
