@@ -1,170 +1,308 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-accent="cyan">
+<html lang="en" data-theme="paper">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Home — Studio Start Page</title>
+  <title>Kokonut — Home base</title>
+  <meta
+    name="description"
+    content="A quiet personal start page, measured, boxed and typed live by three cursors."
+  />
+  <meta name="theme-color" content="#f1ece3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet"
   />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- 3D Spatial Particle & Constellation Canvas -->
-  <canvas id="spatial-canvas" aria-hidden="true"></canvas>
-  <div class="bg-grid" aria-hidden="true"></div>
-  <div class="bg-glow" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
 
-  <!-- Cursor Swarm Overlay -->
-  <div id="swarm-layer" class="swarm-layer" aria-hidden="true">
-    <svg id="swarm-guides" class="swarm-guides"></svg>
+  <!-- Live construction layer: guides, caret, agent cursors -->
+  <div class="swarm-layer" id="swarm-layer" aria-hidden="true">
+    <svg class="swarm-guides" id="swarm-guides"></svg>
+    <div class="swarm-carets" id="swarm-carets"></div>
+    <div class="swarm-cursors" id="swarm-cursors"></div>
   </div>
 
-  <div class="app-shell">
-    <!-- Control Sidebar -->
-    <aside class="sidebar" data-swarm="layout" data-swarm-label="SIDEBAR">
-      <div class="sidebar-brand">
-        <div class="brand-mark">
-          <span class="brand-dot"></span>
-          <span class="brand-handle" data-swarm="type">@home</span>
-        </div>
-        <span class="status-pill">ONLINE</span>
+  <div class="progress-rail" aria-hidden="true"><span id="progress-fill"></span></div>
+
+  <div class="shell">
+    <header class="topbar">
+      <a class="wordmark" href="#top" data-build="reveal" aria-label="Kokonut, back to top">
+        <span class="wordmark-star" aria-hidden="true">✳</span>Kokonut
+      </a>
+
+      <div class="topbar-meta">
+        <span class="meta-city">Amsterdam, NL</span>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <time id="clock" class="meta-time" data-build="reveal">00:00</time>
       </div>
 
-      <div class="sidebar-section">
-        <div class="sidebar-label">APPEARANCE</div>
-        <div class="control-row">
-          <span>Theme</span>
-          <button id="theme-toggle" class="pill-btn magnetic" type="button">
-            <span id="theme-label">Dark</span>
-          </button>
-        </div>
-        <div class="palette-row" role="group" aria-label="Accent color">
-          <button class="swatch active" data-accent-pick="cyan" style="--sw: #38bdf8" title="Electric Cyan"></button>
-          <button class="swatch" data-accent-pick="violet" style="--sw: #a78bfa" title="Violet Pulse"></button>
-          <button class="swatch" data-accent-pick="coral" style="--sw: #fb7185" title="Coral Flare"></button>
-          <button class="swatch" data-accent-pick="mint" style="--sw: #34d399" title="Emerald Mint"></button>
-        </div>
-      </div>
-
-      <div class="sidebar-section">
-        <div class="sidebar-label">CURSOR SWARM</div>
-        <div class="hud-box">
-          <div class="hud-line">
-            <span class="hud-dot"></span>
-            <span id="hud-status" class="hud-status">booting…</span>
-            <span id="hud-percent" class="hud-percent">0%</span>
-          </div>
-          <div class="hud-bar"><div id="hud-fill" class="hud-fill"></div></div>
-        </div>
-        <div class="control-row">
-          <span>Speed</span>
-          <div class="seg-group">
-            <button class="seg-btn" data-speed="0.7" type="button">0.7×</button>
-            <button class="seg-btn active" data-speed="1" type="button">1×</button>
-            <button class="seg-btn" data-speed="1.6" type="button">1.6×</button>
-          </div>
-        </div>
-        <button id="replay-btn" class="action-btn magnetic" type="button">
-          Replay Swarm Build
+      <nav class="topbar-nav" aria-label="Sections">
+        <a class="nav-link" href="#index">Index</a>
+        <a class="nav-link" href="#swarm">Swarm</a>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">
+          <span id="theme-label">Midnight</span>
         </button>
-      </div>
+      </nav>
+    </header>
 
-      <div class="sidebar-section sidebar-footer">
-        <div class="sidebar-label">SHORTCUTS</div>
-        <div class="shortcut-list">
-          <div><kbd>/</kbd> Focus search</div>
-          <div><kbd>Esc</kbd> Clear search</div>
-          <div><kbd>R</kbd> Replay swarm</div>
-        </div>
-        <div id="telemetry-coords" class="telemetry-coords">X:000 Y:000</div>
-      </div>
-    </aside>
-
-    <!-- Main Workspace -->
-    <main class="workspace">
-      <!-- Hero: Clock, Greeting & Command Search -->
+    <main id="top">
+      <!-- ───────────────────────────── hero ───────────────────────────── -->
       <section class="hero">
-        <div class="clock-wrap" data-swarm="layout" data-swarm-label="CLOCK">
-          <div id="clock" class="clock">00:00</div>
-          <div id="date-greeting" class="date-greeting" data-swarm="type">Good evening · Loading...</div>
+        <p class="eyebrow" data-build="reveal">
+          <span class="eyebrow-rule" aria-hidden="true"></span>Home base — a personal start page
+        </p>
+
+        <h1 class="hero-title">
+          <span class="line" id="greeting" data-build="type">Good evening.</span>
+          <span class="line line-italic" data-build="type">Start anywhere.</span>
+        </h1>
+
+        <div class="hero-grid">
+          <p class="hero-lede" data-build="type">
+            A quiet page for the six tabs I open every day. Search the web, jump
+            somewhere useful, or just look at the time for a while.
+          </p>
+
+          <div class="hero-facts" data-build="reveal">
+            <div class="fact">
+              <span class="fact-label">Now</span>
+              <span class="fact-value" id="hero-time">—:—</span>
+            </div>
+            <div class="fact">
+              <span class="fact-label">Where</span>
+              <span class="fact-value">Amsterdam, NL</span>
+            </div>
+            <div class="fact">
+              <span class="fact-label">Desk</span>
+              <span class="fact-value">Three cursors, one keyboard</span>
+            </div>
+          </div>
         </div>
 
-        <form id="search-form" class="search-bar" autocomplete="off" data-swarm="layout" data-swarm-label="SEARCH">
-          <div class="engine-pills" role="group" aria-label="Search engine">
-            <button type="button" class="engine-pill active" data-engine="google">Google</button>
-            <button type="button" class="engine-pill" data-engine="duckduckgo">DDG</button>
-            <button type="button" class="engine-pill" data-engine="github">GitHub</button>
-            <button type="button" class="engine-pill" data-engine="youtube">YouTube</button>
+        <!-- search -->
+        <form class="search-block" id="search-form" role="search" autocomplete="off">
+          <div class="search-head">
+            <label class="search-label" for="search-input" data-build="type">Search the web</label>
+            <div class="engine-pills" data-build="reveal" role="group" aria-label="Search engine">
+              <button class="engine-pill is-active" type="button" data-engine="google">Google</button>
+              <button class="engine-pill" type="button" data-engine="duckduckgo">DuckDuckGo</button>
+              <button class="engine-pill" type="button" data-engine="github">GitHub</button>
+              <button class="engine-pill" type="button" data-engine="youtube">YouTube</button>
+            </div>
           </div>
-          <input
-            id="search-input"
-            class="search-input"
-            type="text"
-            placeholder="Search the web or press / to focus..."
-            aria-label="Search"
-          />
-          <kbd class="search-kbd">/</kbd>
+
+          <div class="search-bar" data-build="panel">
+            <input
+              class="search-input"
+              id="search-input"
+              type="text"
+              name="q"
+              placeholder="Type anything, or press /"
+              aria-label="Search query"
+            />
+            <button class="search-submit" type="submit" aria-label="Run search">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path d="M5 19 19 5M9 5h10v10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="search-foot" data-build="reveal">
+            <span><kbd>/</kbd> focus</span>
+            <span><kbd>esc</kbd> clear</span>
+            <span><kbd>r</kbd> rebuild</span>
+          </div>
         </form>
       </section>
 
-      <!-- Bento Grid -->
-      <section class="bento-grid" aria-label="Quick Links">
-        <div class="bento-card bento-links tilt-card" data-swarm="scan" data-swarm-label="QUICK LAUNCH">
-          <div class="card-spotlight"></div>
-          <div class="card-header">
-            <span class="card-title" data-swarm="type">QUICK LAUNCH</span>
-            <span class="card-meta">6 PINNED</span>
+      <!-- ───────────────────────────── index ──────────────────────────── -->
+      <section class="section" id="index">
+        <div class="section-head" data-build="reveal">
+          <h2 class="section-label">01 — Quick launch</h2>
+          <span class="section-note">Six places, pinned by hand</span>
+        </div>
+
+        <div class="entry-list">
+          <a class="entry" href="https://github.com" target="_blank" rel="noopener noreferrer" data-build="row">
+            <span class="entry-num">01</span>
+            <span class="entry-name">GitHub</span>
+            <span class="entry-desc">Code, issues, reviews</span>
+            <span class="entry-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="entry" href="https://youtube.com" target="_blank" rel="noopener noreferrer" data-build="row">
+            <span class="entry-num">02</span>
+            <span class="entry-name">YouTube</span>
+            <span class="entry-desc">Talks and long watches</span>
+            <span class="entry-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="entry" href="https://figma.com" target="_blank" rel="noopener noreferrer" data-build="row">
+            <span class="entry-num">03</span>
+            <span class="entry-name">Figma</span>
+            <span class="entry-desc">Files, frames, prototypes</span>
+            <span class="entry-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="entry" href="https://mail.google.com" target="_blank" rel="noopener noreferrer" data-build="row">
+            <span class="entry-num">04</span>
+            <span class="entry-name">Gmail</span>
+            <span class="entry-desc">Inbox, ideally empty</span>
+            <span class="entry-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="entry" href="https://notion.so" target="_blank" rel="noopener noreferrer" data-build="row">
+            <span class="entry-num">05</span>
+            <span class="entry-name">Notion</span>
+            <span class="entry-desc">Notes and reading list</span>
+            <span class="entry-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="entry" href="https://x.com" target="_blank" rel="noopener noreferrer" data-build="row">
+            <span class="entry-num">06</span>
+            <span class="entry-name">X</span>
+            <span class="entry-desc">Short posts, loud opinions</span>
+            <span class="entry-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- ───────────────────────────── swarm ──────────────────────────── -->
+      <section class="section section-swarm" id="swarm">
+        <div class="section-head" data-build="reveal">
+          <h2 class="section-label">02 — The build</h2>
+          <span class="section-note">Nothing here is pre-rendered</span>
+        </div>
+
+        <div class="swarm-grid">
+          <div class="swarm-lead">
+            <h3 class="swarm-title" data-build="type">
+              Drawn by cursors,<br /><em>never painted ahead.</em>
+            </h3>
+            <p class="swarm-caption" data-build="reveal">
+              <span class="caption-mark" aria-hidden="true">✳</span>
+              Fig. 01 — three cursors, thirty moves, one page.
+            </p>
           </div>
-          <div class="links-grid">
-            <a href="https://github.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
-              <span class="link-icon">GH</span>
-              <span class="link-label">GitHub</span>
-            </a>
-            <a href="https://youtube.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
-              <span class="link-icon">YT</span>
-              <span class="link-label">YouTube</span>
-            </a>
-            <a href="https://figma.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
-              <span class="link-icon">FG</span>
-              <span class="link-label">Figma</span>
-            </a>
-            <a href="https://mail.google.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
-              <span class="link-icon">GM</span>
-              <span class="link-label">Gmail</span>
-            </a>
-            <a href="https://notion.so" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
-              <span class="link-icon">NT</span>
-              <span class="link-label">Notion</span>
-            </a>
-            <a href="https://x.com" class="link-tile magnetic" target="_blank" rel="noopener noreferrer">
-              <span class="link-icon">X</span>
-              <span class="link-label">X / Twitter</span>
+
+          <div class="swarm-copy">
+            <p data-build="type">
+              Every rule, row and wordmark on this page is measured, boxed and typed
+              by three cursors the moment it enters the viewport. The page you are
+              reading did not exist a second ago — and if you scroll back up, the
+              agents take it apart again.
+            </p>
+            <ul class="swarm-list" data-build="reveal">
+              <li><span>Real DOM</span> — the cursors draw into the page itself, no screenshots.</li>
+              <li><span>Three agents</span> — layout measures, type writes, ink finishes.</li>
+              <li><span>No libraries</span> — plain JavaScript, no build step, no images.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="agents">
+          <article class="agent-card" style="--agent: #e04e2a" data-build="row">
+            <span class="agent-dot" aria-hidden="true"></span>
+            <h4 class="agent-name">layout</h4>
+            <p class="agent-role">Measures, boxes, aligns</p>
+            <span class="agent-task">42 frames drawn</span>
+          </article>
+          <article class="agent-card" style="--agent: #1f6f5c" data-build="row">
+            <span class="agent-dot" aria-hidden="true"></span>
+            <h4 class="agent-name">type</h4>
+            <p class="agent-role">Writes every word</p>
+            <span class="agent-task">1,840 characters set</span>
+          </article>
+          <article class="agent-card" style="--agent: #1b1914" data-build="row">
+            <span class="agent-dot" aria-hidden="true"></span>
+            <h4 class="agent-name">ink</h4>
+            <p class="agent-role">Fills, checks, finishes</p>
+            <span class="agent-task">Six rows inked</span>
+          </article>
+        </div>
+
+        <div class="console" data-build="panel">
+          <div class="console-left">
+            <button class="btn-primary" id="replay-btn" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                <path d="M4 9a8 8 0 1 1-1 5M4 3v6h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              Rebuild the page
+            </button>
+            <button class="btn-ghost" id="skip-btn" type="button">Skip to finished</button>
+          </div>
+
+          <div class="console-right">
+            <span class="console-label">Speed</span>
+            <div class="seg" role="group" aria-label="Build speed">
+              <button class="seg-btn" type="button" data-speed="0.6">0.6×</button>
+              <button class="seg-btn is-active" type="button" data-speed="1">1×</button>
+              <button class="seg-btn" type="button" data-speed="1.8">1.8×</button>
+            </div>
+            <span class="console-note" id="console-note">0 / 0 moves</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────────────────────── marquee ────────────────────────── -->
+      <div class="marquee" data-build="reveal" aria-hidden="true">
+        <div class="marquee-track">
+          <span>
+            Cursor by cursor <i>✳</i> Typed, not templated <i>✳</i> Amsterdam <i>✳</i>
+            Measured twice, drawn once <i>✳</i> Scroll up to unbuild <i>✳</i>
+          </span>
+          <span>
+            Cursor by cursor <i>✳</i> Typed, not templated <i>✳</i> Amsterdam <i>✳</i>
+            Measured twice, drawn once <i>✳</i> Scroll up to unbuild <i>✳</i>
+          </span>
+        </div>
+      </div>
+
+      <!-- ───────────────────────────── footer ─────────────────────────── -->
+      <footer class="footer">
+        <div class="footer-top">
+          <p class="footer-word" data-build="type">Kokonut</p>
+          <div class="footer-aside" data-build="reveal">
+            <p>Three cursors,<br />one keyboard.</p>
+            <a class="footer-link" href="https://github.com/Kokonut-dev" target="_blank" rel="noopener noreferrer">
+              github.com/Kokonut-dev ↗
             </a>
           </div>
         </div>
 
-        <div class="bento-card bento-focus tilt-card" data-swarm="scan" data-swarm-label="STUDIO">
-          <div class="card-spotlight"></div>
-          <div class="card-header">
-            <span class="card-title" data-swarm="type">STUDIO</span>
-            <span class="card-badge">READY</span>
+        <div class="footer-grid" data-build="reveal">
+          <div class="foot-item">
+            <span class="foot-label">Local time</span>
+            <span id="footer-time">—:—</span>
           </div>
-          <p class="focus-text" data-swarm="type">
-            Kinetic start page with live spatial depth, playful cursor agents, and instant command search.
-          </p>
-          <div class="socials-row">
-            <a href="https://github.com" class="social-pill magnetic" target="_blank" rel="noopener noreferrer">GitHub</a>
-            <a href="https://instagram.com" class="social-pill magnetic" target="_blank" rel="noopener noreferrer">Instagram</a>
-            <a href="https://youtube.com" class="social-pill magnetic" target="_blank" rel="noopener noreferrer">YouTube</a>
+          <div class="foot-item">
+            <span class="foot-label">Built with</span>
+            <span>Vanilla JS · zero images</span>
+          </div>
+          <div class="foot-item">
+            <span class="foot-label">Encore</span>
+            <button class="footer-replay" id="footer-replay" type="button">Watch it build again</button>
           </div>
         </div>
-      </section>
+      </footer>
     </main>
   </div>
+
+  <!-- build status -->
+  <div class="build-hud" id="build-hud" role="status" aria-live="polite">
+    <span class="hud-dot" aria-hidden="true"></span>
+    <span class="hud-status" id="hud-status">waiting</span>
+    <span class="hud-bar" aria-hidden="true"><i id="hud-fill"></i></span>
+    <span class="hud-percent" id="hud-percent">0%</span>
+    <button class="hud-action" id="hud-skip" type="button">skip</button>
+  </div>
+
+  <noscript>
+    <style>
+      [data-build] { opacity: 1 !important; }
+      .build-hud, .swarm-layer, .progress-rail { display: none !important; }
+    </style>
+  </noscript>
 
   <script src="script.js"></script>
 </body>

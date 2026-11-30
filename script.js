@@ -1,13 +1,128 @@
+/* ─────────────────────────────────────────────────────────────
+   Kokonut — Home base
+   A small construction engine: three cursor agents measure each
+   element, draw its frame, type its words and ink it in — then
+   take it apart again when you scroll back up.
+   ───────────────────────────────────────────────────────────── */
+
 (function () {
-  const html = document.documentElement;
-  const themeToggle = document.getElementById("theme-toggle");
-  const themeLabel = document.getElementById("theme-label");
-  const clockEl = document.getElementById("clock");
-  const dateGreetingEl = document.getElementById("date-greeting");
-  const searchForm = document.getElementById("search-form");
-  const searchInput = document.getElementById("search-input");
-  const enginePills = document.querySelectorAll(".engine-pill");
-  const telemetryCoords = document.getElementById("telemetry-coords");
+  "use strict";
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const root = document.documentElement;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const $ = (sel, ctx) => (ctx || document).querySelector(sel);
+  const $$ = (sel, ctx) => Array.from((ctx || document).querySelectorAll(sel));
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const jitter = (min, max) => min + Math.random() * (max - min);
+
+  let pace = 1;
+  let paceAt = 0;
+
+  const store = {
+    get(key, fallback) {
+      try {
+        return localStorage.getItem(key) || fallback;
+      } catch (err) {
+        return fallback;
+      }
+    },
+    set(key, value) {
+      try {
+        localStorage.setItem(key, value);
+      } catch (err) {
+        /* private mode: ignore */
+      }
+    }
+  };
+
+  const state = {
+    speed: Number(store.get("kokonut-speed", "1")) || 1,
+    started: false,
+    skipped: false
+  };
+
+  // Safety net: if the engine never boots, show the page plainly.
+  window.setTimeout(function () {
+    if (state.started || state.skipped) return;
+    root.classList.add("is-reduced");
+    $$("[data-build]").forEach((el) => el.classList.remove("is-hidden-build"));
+    $$(".ch").forEach((el) => el.classList.add("on"));
+    $$(".swarm-layer, .build-hud, .progress-rail").forEach((el) => el.remove());
+  }, 6000);
+
+  /* ── clock, greeting, timezone ───────────────────────────────── */
+
+  const TZ = "Europe/Amsterdam";
+  const timeFmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TZ,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  });
+  const dateFmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TZ,
+    weekday: "short",
+    day: "2-digit",
+    month: "short"
+  });
+  const hourFmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TZ,
+    hour: "2-digit",
+    hourCycle: "h23"
+  });
+
+  const clockEl = $("#clock");
+  const heroTime = $("#hero-time");
+  const footerTime = $("#footer-time");
+  const greetingEl = $("#greeting");
+
+  function greetingFor(hour) {
+    if (hour < 5) return "Still up.";
+    if (hour < 12) return "Good morning.";
+    if (hour < 18) return "Good afternoon.";
+    return "Good evening.";
+  }
+
+  function paintClock() {
+    const now = new Date();
+    const time = timeFmt.format(now);
+    const date = dateFmt.format(now);
+    const hour = Number(hourFmt.format(now));
+
+    if (clockEl) clockEl.textContent = time;
+    if (heroTime) heroTime.textContent = time;
+    if (footerTime) footerTime.textContent = time + " · " + date;
+
+    // Only touch the greeting before its characters are split.
+    if (greetingEl && !greetingEl.dataset.split) {
+      greetingEl.textContent = greetingFor(hour);
+    }
+  }
+
+  paintClock();
+  window.setInterval(paintClock, 20000);
+
+  /* ── theme ───────────────────────────────────────────────────── */
+
+  const themeBtn = $("#theme-toggle");
+  const themeLabel = $("#theme-label");
+
+  function paintThemeButton(theme) {
+    if (!themeLabel || !themeBtn) return;
+    themeLabel.textContent = theme === "midnight" ? "Paper" : "Midnight";
+    themeBtn.setAttribute("aria-pressed", theme === "midnight" ? "true" : "false");
+    const meta = $('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "midnight" ? "#121310" : "#f1ece3");
+  }
+
+  let theme = store.get("kokonut-theme", "paper");
+  root.setAttribute("data-theme", theme);
+  paintThemeButton(theme);
+
+  /* ── search ──────────────────────────────────────────────────── */
 
   const ENGINES = {
     google: "https://www.google.com/search?q=",
@@ -16,405 +131,887 @@
     youtube: "https://www.youtube.com/results?search_query="
   };
 
-  let currentEngine = localStorage.getItem("home-engine") || "google";
-  enginePills.forEach((p) => {
-    p.classList.toggle("active", p.dataset.engine === currentEngine);
-    p.addEventListener("click", () => {
-      currentEngine = p.dataset.engine;
-      localStorage.setItem("home-engine", currentEngine);
-      enginePills.forEach((b) => b.classList.toggle("active", b === p));
-      searchInput.focus();
+  const searchForm = $("#search-form");
+  const searchInput = $("#search-input");
+  const enginePills = $$(".engine-pill");
+  let engine = store.get("kokonut-engine", "google");
+
+  enginePills.forEach((pill) => {
+    pill.classList.toggle("is-active", pill.dataset.engine === engine);
+    pill.addEventListener("click", () => {
+      engine = pill.dataset.engine;
+      store.set("kokonut-engine", engine);
+      enginePills.forEach((p) => p.classList.toggle("is-active", p === pill));
+      if (searchInput) searchInput.focus();
     });
   });
 
-  // Theme & Accent persistence
-  const savedTheme = localStorage.getItem("home-theme") || "dark";
-  html.setAttribute("data-theme", savedTheme);
-  themeLabel.textContent = savedTheme === "dark" ? "Dark" : "Light";
-
-  themeToggle.addEventListener("click", () => {
-    const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    html.setAttribute("data-theme", next);
-    themeLabel.textContent = next === "dark" ? "Dark" : "Light";
-    localStorage.setItem("home-theme", next);
-  });
-
-  const savedAccent = localStorage.getItem("home-accent") || "cyan";
-  html.setAttribute("data-accent", savedAccent);
-  document.querySelectorAll(".swatch").forEach((sw) => {
-    sw.classList.toggle("active", sw.dataset.accentPick === savedAccent);
-    sw.addEventListener("click", () => {
-      const accent = sw.dataset.accentPick;
-      html.setAttribute("data-accent", accent);
-      localStorage.setItem("home-accent", accent);
-      document.querySelectorAll(".swatch").forEach((s) => s.classList.toggle("active", s === sw));
+  if (searchForm && searchInput) {
+    searchForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const query = searchInput.value.trim();
+      if (!query) {
+        searchInput.focus();
+        return;
+      }
+      window.location.href = (ENGINES[engine] || ENGINES.google) + encodeURIComponent(query);
     });
-  });
-
-  // Search submission
-  searchForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const query = searchInput.value.trim();
-    if (!query) return;
-    window.location.href = (ENGINES[currentEngine] || ENGINES.google) + encodeURIComponent(query);
-  });
-
-  // Keyboard shortcuts
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "/" && document.activeElement !== searchInput) {
-      e.preventDefault();
-      searchInput.focus();
-    } else if (e.key === "Escape" && document.activeElement === searchInput) {
-      searchInput.value = "";
-      searchInput.blur();
-    } else if ((e.key === "r" || e.key === "R") && document.activeElement !== searchInput) {
-      runSwarm();
-    }
-  });
-
-  // Live clock & greeting
-  function updateClock() {
-    const now = new Date();
-    const hours = now.getHours();
-    const minutes = String(now.getMinutes()).padStart(2, "0");
-    clockEl.textContent = `${String(hours).padStart(2, "0")}:${minutes}`;
-
-    let greeting = "Good evening";
-    if (hours < 12) greeting = "Good morning";
-    else if (hours < 18) greeting = "Good afternoon";
-
-    const dateStr = now.toLocaleDateString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric"
-    });
-    if (!dateGreetingEl.dataset.typing) {
-      dateGreetingEl.textContent = `${greeting} · ${dateStr}`;
-    }
   }
-  updateClock();
-  setInterval(updateClock, 1000 * 15);
 
-  // =========================================================
-  // 1. 3D Spatial Particle & Constellation Canvas
-  // =========================================================
-  const canvas = document.getElementById("spatial-canvas");
-  const ctx = canvas.getContext("2d");
-  let width = (canvas.width = window.innerWidth);
-  let height = (canvas.height = window.innerHeight);
-  let mouseX = width / 2;
-  let mouseY = height / 2;
+  /* ── text splitting ──────────────────────────────────────────── */
 
-  const stars = Array.from({ length: 85 }, () => ({
-    x: (Math.random() - 0.5) * width * 1.4,
-    y: (Math.random() - 0.5) * height * 1.4,
-    z: Math.random() * 900 + 100,
-    size: Math.random() * 1.6 + 0.6
+  function splitChars(el) {
+    const chars = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+    const textNodes = [];
+    let node = walker.nextNode();
+    while (node) {
+      textNodes.push(node);
+      node = walker.nextNode();
+    }
+
+    textNodes.forEach((textNode) => {
+      const value = textNode.nodeValue;
+      if (!value) return;
+      const frag = document.createDocumentFragment();
+      Array.from(value).forEach((character) => {
+        if (/\s/.test(character)) {
+          frag.appendChild(document.createTextNode(character));
+          return;
+        }
+        const span = document.createElement("span");
+        span.className = "ch";
+        span.textContent = character;
+        frag.appendChild(span);
+        chars.push(span);
+      });
+      if (textNode.parentNode) textNode.parentNode.replaceChild(frag, textNode);
+    });
+
+    return chars;
+  }
+
+  /* ── tasks ───────────────────────────────────────────────────── */
+
+  const tasks = $$("[data-build]").map((el, index) => ({
+    el: el,
+    index: index,
+    kind: el.dataset.build || "reveal",
+    built: false,
+    busy: false,
+    chars: null
   }));
 
-  window.addEventListener("resize", () => {
-    width = canvas.width = window.innerWidth;
-    height = canvas.height = window.innerHeight;
-  });
-
-  document.addEventListener("mousemove", (e) => {
-    mouseX = e.clientX;
-    mouseY = e.clientY;
-    if (telemetryCoords) {
-      telemetryCoords.textContent = `X:${String(Math.round(mouseX)).padStart(3, "0")} Y:${String(Math.round(mouseY)).padStart(3, "0")}`;
+  tasks.forEach((task) => {
+    if (task.kind === "type") {
+      task.chars = splitChars(task.el);
+      task.el.dataset.split = "1";
+    } else {
+      task.el.classList.add("is-hidden-build");
     }
   });
 
-  function renderSpatial() {
-    ctx.clearRect(0, 0, width, height);
-    const isDark = html.getAttribute("data-theme") === "dark";
-    const ox = (mouseX - width / 2) * 0.04;
-    const oy = (mouseY - height / 2) * 0.04;
-    const projected = [];
+  const hud = $("#build-hud");
+  const hudStatus = $("#hud-status");
+  const hudFill = $("#hud-fill");
+  const hudPercent = $("#hud-percent");
+  const progressFill = $("#progress-fill");
+  const consoleNote = $("#console-note");
 
-    for (const s of stars) {
-      s.z -= 0.45;
-      if (s.z <= 1) {
-        s.z = 1000;
-        s.x = (Math.random() - 0.5) * width * 1.4;
-        s.y = (Math.random() - 0.5) * height * 1.4;
+  function builtCount() {
+    let count = 0;
+    tasks.forEach((task) => {
+      if (task.built) count += 1;
+    });
+    return count;
+  }
+
+  function currentPace() {
+    const now = performance.now();
+    if (now - paceAt > 220) {
+      paceAt = now;
+      let backlog = 0;
+      for (let i = 0; i < tasks.length; i += 1) {
+        const task = tasks[i];
+        if (task.built) continue;
+        if (task.el.getBoundingClientRect().top < window.innerHeight * 1.2) backlog += 1;
+        else break;
       }
-      const k = 420 / s.z;
-      const px = s.x * k + width / 2 - ox * k;
-      const py = s.y * k + height / 2 - oy * k;
-      if (px < 0 || px > width || py < 0 || py > height) continue;
+      pace = backlog > 3 ? Math.min(3, 1 + (backlog - 3) * 0.22) : 1;
+    }
+    return pace * (state.speed || 1);
+  }
 
-      projected.push({ px, py, z: s.z });
-      const alpha = Math.min(1, (1000 - s.z) / 800) * (isDark ? 0.55 : 0.28);
-      ctx.fillStyle = isDark ? `rgba(148, 163, 184, ${alpha})` : `rgba(71, 85, 105, ${alpha})`;
-      ctx.beginPath();
-      ctx.arc(px, py, s.size * k * 0.65, 0, Math.PI * 2);
-      ctx.fill();
+  function updateProgress() {
+    const count = builtCount();
+    const ratio = tasks.length ? count / tasks.length : 0;
+    const percent = Math.round(ratio * 100);
+
+    if (hudFill) hudFill.style.transform = "scaleX(" + ratio + ")";
+    if (progressFill) progressFill.style.transform = "scaleX(" + ratio + ")";
+    if (hudPercent) hudPercent.textContent = percent + "%";
+    if (consoleNote) consoleNote.textContent = count + " / " + tasks.length + " moves";
+    root.classList.toggle("is-complete", percent === 100);
+    if (hud && percent < 100) hud.classList.remove("is-hidden");
+  }
+
+  updateProgress();
+
+  /* ── agents ──────────────────────────────────────────────────── */
+
+  const guideSvg = $("#swarm-guides");
+  const cursorLayer = $("#swarm-cursors");
+  const caretLayer = $("#swarm-carets");
+
+  const PALETTES = {
+    paper: [
+      { name: "layout", color: "#e04e2a", ink: "#fff6ef" },
+      { name: "type", color: "#1f6f5c", ink: "#eff7f2" },
+      { name: "ink", color: "#1b1914", ink: "#f2ede3" }
+    ],
+    midnight: [
+      { name: "layout", color: "#ff6b3d", ink: "#1a0f0a" },
+      { name: "type", color: "#8fe0c0", ink: "#0a1712" },
+      { name: "ink", color: "#f0ece2", ink: "#121310" }
+    ]
+  };
+
+  const guideH = makeGuideLine();
+  const guideV = makeGuideLine();
+  const agents = [];
+
+  function makeGuideLine() {
+    const line = document.createElementNS(SVG_NS, "line");
+    line.setAttribute("x1", "0");
+    line.setAttribute("y1", "0");
+    line.setAttribute("x2", "0");
+    line.setAttribute("y2", "0");
+    line.style.display = "none";
+    guideSvg.appendChild(line);
+    return line;
+  }
+
+  class Agent {
+    constructor(def, index) {
+      this.name = def.name;
+      this.color = def.color;
+      this.ink = def.ink;
+      this.index = index;
+
+      this.x = -170 - index * 46;
+      this.y = 150 + index * 92;
+      this.rx = this.x;
+      this.ry = this.y;
+
+      this.busy = false;
+      this.anim = null;
+
+      this.el = document.createElement("div");
+      this.el.className = "cursor";
+      cursorLayer.appendChild(this.el);
+
+      this.caret = document.createElement("span");
+      this.caret.className = "caret";
+      this.caret.style.display = "none";
+      caretLayer.appendChild(this.caret);
+
+      this.paint(def);
+      this.el.style.transform = "translate3d(" + this.rx + "px," + this.ry + "px,0)";
     }
 
-    // Subtle constellation lines near cursor
-    for (let i = 0; i < projected.length; i++) {
-      const a = projected[i];
-      const dm = Math.hypot(a.px - mouseX, a.py - mouseY);
-      if (dm > 150) continue;
-      ctx.strokeStyle = isDark
-        ? `rgba(56, 189, 248, ${(1 - dm / 150) * 0.28})`
-        : `rgba(2, 132, 199, ${(1 - dm / 150) * 0.22})`;
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(a.px, a.py);
-      ctx.lineTo(mouseX, mouseY);
-      ctx.stroke();
+    paint(def) {
+      this.color = def.color;
+      this.ink = def.ink;
+      this.el.innerHTML =
+        '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
+        '<path d="M5.2 2.2 20 12.3l-7.4 1.1 3.5 7.1-2.9 1.4-3.4-7.1-4.6 4.2z" ' +
+        'fill="' + def.color + '" stroke="' + def.ink + '" stroke-width="1.1" stroke-linejoin="round"/></svg>' +
+        '<span class="cursor-tag" style="background:' + def.color + ";color:" + def.ink + '">' +
+        def.name +
+        "</span>";
+      this.caret.style.background = def.color;
     }
 
-    requestAnimationFrame(renderSpatial);
-  }
-  renderSpatial();
+    moveTo(x, y, options) {
+      const opts = options || {};
+      const distance = Math.hypot(x - this.x, y - this.y);
+      if (distance < 1.5) return Promise.resolve();
 
-  // =========================================================
-  // 2. 3D Tilt & Specular Spotlight + Magnetic Buttons
-  // =========================================================
-  document.querySelectorAll(".tilt-card").forEach((card) => {
-    card.addEventListener("mousemove", (e) => {
-      const rect = card.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      const rx = ((y - rect.height / 2) / rect.height) * -5.5;
-      const ry = ((x - rect.width / 2) / rect.width) * 5.5;
-      card.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)`;
-      card.style.setProperty("--mx", `${x}px`);
-      card.style.setProperty("--my", `${y}px`);
-    });
-    card.addEventListener("mouseleave", () => {
-      card.style.transform = "perspective(900px) rotateX(0deg) rotateY(0deg)";
-    });
-  });
+      const duration = Math.max(
+        110,
+        (opts.duration || 170 + distance * 0.46) / currentPace()
+      );
+      const midX = (this.x + x) / 2;
+      const midY = (this.y + y) / 2;
+      const nx = -(y - this.y);
+      const ny = x - this.x;
+      const length = Math.hypot(nx, ny) || 1;
+      const bow = Math.min(110, distance * 0.16) * (this.index % 2 === 0 ? 1 : -1);
+      const cx = midX + (nx / length) * bow;
+      const cy = midY + (ny / length) * bow;
 
-  document.querySelectorAll(".magnetic").forEach((el) => {
-    el.addEventListener("mousemove", (e) => {
-      const rect = el.getBoundingClientRect();
-      const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.18;
-      const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.18;
-      el.style.transform = `translate(${dx}px, ${dy}px)`;
-    });
-    el.addEventListener("mouseleave", () => {
-      el.style.transform = "";
-    });
-  });
-
-  // =========================================================
-  // 3. Playful, Accurate Cursor Swarm with Agent Collisions
-  // =========================================================
-  const swarmLayer = document.getElementById("swarm-layer");
-  const swarmGuides = document.getElementById("swarm-guides");
-  const hudStatus = document.getElementById("hud-status");
-  const hudPercent = document.getElementById("hud-percent");
-  const hudFill = document.getElementById("hud-fill");
-  const replayBtn = document.getElementById("replay-btn");
-
-  let swarmSpeed = 1;
-  document.querySelectorAll(".seg-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      swarmSpeed = parseFloat(btn.dataset.speed);
-      document.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
-    });
-  });
-
-  const YELLS = [
-    "HEY! WATCH IT!",
-    "MY PIXEL!!",
-    "EXCUSE YOU!",
-    "MOVE!!",
-    "OOPS—",
-    "PERSONAL SPACE!"
-  ];
-
-  const AGENTS = [
-    { id: "layout", name: "LAYOUT 1", color: "#38bdf8", x: 30, y: 30 },
-    { id: "editor", name: "EDITOR 2", color: "#a78bfa", x: window.innerWidth - 100, y: 30 },
-    { id: "scan", name: "SCAN 3", color: "#34d399", x: window.innerWidth - 100, y: window.innerHeight - 60 }
-  ];
-
-  let swarmRunning = false;
-
-  function createAgentEl(agent) {
-    const el = document.createElement("div");
-    el.className = "swarm-agent";
-    el.innerHTML = `
-      <svg class="swarm-cursor" viewBox="0 0 24 24" fill="${agent.color}" stroke="#090a0f" stroke-width="1.5">
-        <path d="M2 2l16 7.5-6.8 2.3L8.8 19 2 2z"/>
-      </svg>
-      <span class="swarm-label" style="background:${agent.color}">${agent.name}</span>
-    `;
-    el.style.transform = `translate(${agent.x}px, ${agent.y}px)`;
-    swarmLayer.appendChild(el);
-    return el;
-  }
-
-  function sayBubble(agentEl, text, duration = 900) {
-    const old = agentEl.querySelector(".swarm-bubble");
-    if (old) old.remove();
-    const b = document.createElement("div");
-    b.className = "swarm-bubble";
-    b.textContent = text;
-    agentEl.appendChild(b);
-    setTimeout(() => b.remove(), duration);
-  }
-
-  function spawnSparks(x, y, color) {
-    for (let i = 0; i < 7; i++) {
-      const spark = document.createElement("div");
-      spark.className = "swarm-spark";
-      spark.style.left = `${x}px`;
-      spark.style.top = `${y}px`;
-      spark.style.background = color;
-      const angle = (Math.PI * 2 * i) / 7 + Math.random() * 0.4;
-      const dist = 16 + Math.random() * 20;
-      spark.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
-      spark.style.setProperty("--ty", `${Math.sin(angle) * dist}px`);
-      swarmLayer.appendChild(spark);
-      setTimeout(() => spark.remove(), 580);
+      const agent = this;
+      return new Promise((resolve) => {
+        agent.anim = {
+          t0: performance.now(),
+          duration: duration,
+          sx: agent.x,
+          sy: agent.y,
+          cx: cx,
+          cy: cy,
+          x: x,
+          y: y,
+          resolve: resolve
+        };
+      });
     }
-  }
 
-  function drawGuideBox(rect, color) {
-    swarmGuides.innerHTML = `
-      <rect x="${rect.left - 3}" y="${rect.top - 3}" width="${rect.width + 6}" height="${rect.height + 6}"
-        fill="none" stroke="${color}" stroke-width="1" stroke-dasharray="4 4" rx="14" opacity="0.9"/>
-      <line x1="${rect.left}" y1="0" x2="${rect.left}" y2="${window.innerHeight}" stroke="${color}" stroke-width="0.5" opacity="0.22"/>
-      <line x1="0" y1="${rect.top}" x2="${window.innerWidth}" y2="${rect.top}" stroke="${color}" stroke-width="0.5" opacity="0.22"/>
-    `;
-  }
-
-  function moveAgent(agent, el, tx, ty, baseMs = 340) {
-    const ms = Math.round(baseMs / swarmSpeed);
-    agent.x = tx;
-    agent.y = ty;
-    return new Promise((resolve) => {
-      el.style.transition = `transform ${ms}ms cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease`;
-      el.style.transform = `translate(${tx}px, ${ty}px)`;
-      setTimeout(resolve, ms);
-    });
-  }
-
-  function checkBump(activeAgent, activeEl, allAgents, allEls) {
-    for (const other of allAgents) {
-      if (other.id === activeAgent.id) continue;
-      const dist = Math.hypot(activeAgent.x - other.x, activeAgent.y - other.y);
-      if (dist < 110) {
-        const otherEl = allEls[other.id];
-        spawnSparks((activeAgent.x + other.x) / 2, (activeAgent.y + other.y) / 2, "#fb7185");
-        sayBubble(activeEl, YELLS[Math.floor(Math.random() * YELLS.length)], 850);
-        sayBubble(otherEl, YELLS[Math.floor(Math.random() * YELLS.length)], 850);
-        // Nudge the other agent away playfully
-        moveAgent(other, otherEl, other.x + (Math.random() > 0.5 ? 45 : -45), other.y - 30, 220);
-        break;
-      }
-    }
-  }
-
-  function typeText(el, text, baseSpeed = 14) {
-    const speed = Math.max(6, Math.round(baseSpeed / swarmSpeed));
-    return new Promise((resolve) => {
-      el.dataset.typing = "1";
-      el.textContent = "";
-      const caret = document.createElement("span");
-      caret.className = "typing-caret";
-      let i = 0;
-      const timer = setInterval(() => {
-        el.textContent = text.slice(0, i + 1);
-        el.appendChild(caret);
-        i++;
-        if (i >= text.length) {
-          clearInterval(timer);
-          caret.remove();
-          delete el.dataset.typing;
-          resolve();
+    animate(now) {
+      if (this.anim) {
+        const a = this.anim;
+        const p = Math.min(1, (now - a.t0) / a.duration);
+        const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        const rest = 1 - eased;
+        this.x = rest * rest * a.sx + 2 * rest * eased * a.cx + eased * eased * a.x;
+        this.y = rest * rest * a.sy + 2 * rest * eased * a.cy + eased * eased * a.y;
+        if (p >= 1) {
+          const done = a.resolve;
+          this.anim = null;
+          done();
         }
-      }, speed);
+      }
+
+      this.rx += (this.x - this.rx) * 0.34;
+      this.ry += (this.y - this.ry) * 0.34;
+
+      let ox = 0;
+      let oy = 0;
+      if (!this.busy) {
+        const t = now / 1000;
+        ox = Math.sin(t * 0.9 + this.index * 2.1) * 1.5 + this.index * 27;
+        oy = Math.cos(t * 1.15 + this.index * 1.7) * 1.5 + this.index * 23;
+      }
+
+      this.el.classList.toggle("is-resting", !this.busy);
+      this.el.style.transform =
+        "translate3d(" + (this.rx + ox).toFixed(2) + "px," + (this.ry + oy).toFixed(2) + "px,0)";
+    }
+
+    placeCaret(rect) {
+      const height = Math.max(10, rect.height * 0.92);
+      this.caret.style.display = "block";
+      this.caret.style.height = height + "px";
+      this.caret.style.transform =
+        "translate3d(" +
+        (rect.right + 1) +
+        "px," +
+        (rect.top + (rect.height - height) / 2) +
+        "px,0)";
+    }
+
+    hideCaret() {
+      this.caret.style.display = "none";
+    }
+
+    stop() {
+      if (this.anim) {
+        const done = this.anim.resolve;
+        this.anim = null;
+        done();
+      }
+      this.hideCaret();
+    }
+
+    show() {
+      this.el.getAnimations().forEach((animation) => animation.cancel());
+      this.el.style.opacity = "";
+      this.caret.style.display = "none";
+    }
+
+    fade() {
+      this.hideCaret();
+      this.el.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 420,
+        easing: "ease",
+        fill: "forwards"
+      });
+    }
+  }
+
+  function buildAgents() {
+    const defs = PALETTES[root.getAttribute("data-theme") === "midnight" ? "midnight" : "paper"];
+    if (!agents.length) {
+      defs.forEach((def, index) => agents.push(new Agent(def, index)));
+    } else {
+      agents.forEach((agent, index) => agent.paint(defs[index % defs.length]));
+    }
+  }
+
+  buildAgents();
+
+  /* ── drawing helpers ─────────────────────────────────────────── */
+
+  function textBounds(el) {
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = range.getClientRects();
+      let left = Infinity;
+      let top = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      for (let i = 0; i < rects.length; i += 1) {
+        const rect = rects[i];
+        if (!rect || rect.width < 1) continue;
+        left = Math.min(left, rect.left);
+        top = Math.min(top, rect.top);
+        right = Math.max(right, rect.right);
+        bottom = Math.max(bottom, rect.bottom);
+      }
+      if (!isFinite(left)) return el.getBoundingClientRect();
+      return { left: left, top: top, width: right - left, height: bottom - top, right: right, bottom: bottom };
+    } catch (err) {
+      return el.getBoundingClientRect();
+    }
+  }
+
+  function drawFrame(rect, color, duration) {
+    const pad = 7;
+    const x = Math.round(rect.left - pad);
+    const y = Math.round(rect.top - pad);
+    const width = Math.round(rect.width + pad * 2);
+    const height = Math.round(rect.height + pad * 2);
+    const perimeter = Math.max(1, 2 * (width + height));
+
+    const shape = document.createElementNS(SVG_NS, "rect");
+    shape.setAttribute("x", x);
+    shape.setAttribute("y", y);
+    shape.setAttribute("width", width);
+    shape.setAttribute("height", height);
+    shape.setAttribute("rx", "3");
+    shape.setAttribute("fill", "none");
+    shape.setAttribute("stroke", color);
+    shape.setAttribute("stroke-width", "1.25");
+    shape.setAttribute("stroke-linejoin", "round");
+    shape.setAttribute("stroke-dasharray", String(perimeter));
+    shape.setAttribute("stroke-dashoffset", String(perimeter));
+    guideSvg.appendChild(shape);
+
+    const animation = shape.animate(
+      [{ strokeDashoffset: perimeter }, { strokeDashoffset: 0 }],
+      {
+        duration: Math.max(150, (duration || 420) / currentPace()),
+        easing: "cubic-bezier(.2,.75,.25,1)",
+        fill: "forwards"
+      }
+    );
+
+    return { shape: shape, animation: animation };
+  }
+
+  function markCorners(rect, color) {
+    const pad = 7;
+    const x = rect.left - pad;
+    const y = rect.top - pad;
+    const w = rect.width + pad * 2;
+    const h = rect.height + pad * 2;
+    const tick = Math.min(14, Math.max(8, Math.min(w, h) * 0.18));
+    const corners = [
+      [x, y, 1, 1],
+      [x + w, y, -1, 1],
+      [x, y + h, 1, -1],
+      [x + w, y + h, -1, -1]
+    ];
+
+    corners.forEach((corner, index) => {
+      const [cx, cy, dx, dy] = corner;
+      const group = document.createElementNS(SVG_NS, "g");
+      group.setAttribute("stroke", color);
+      group.setAttribute("stroke-width", "2");
+      group.setAttribute("stroke-linecap", "square");
+      group.setAttribute("opacity", "0");
+
+      [["0", "0", String(tick * dx), "0"], ["0", "0", "0", String(tick * dy)]].forEach((line) => {
+        const node = document.createElementNS(SVG_NS, "line");
+        node.setAttribute("x1", cx);
+        node.setAttribute("y1", cy);
+        node.setAttribute("x2", cx + Number(line[2]));
+        node.setAttribute("y2", cy + Number(line[3]));
+        group.appendChild(node);
+      });
+
+      guideSvg.appendChild(group);
+      group
+        .animate(
+          [
+            { opacity: 0 },
+            { opacity: 1, offset: 0.3 },
+            { opacity: 0, offset: 1 }
+          ],
+          { duration: 620, delay: index * 40, easing: "ease-out", fill: "forwards" }
+        )
+        .finished.then(() => group.remove())
+        .catch(() => group.remove());
     });
   }
 
-  async function runSwarm() {
-    if (swarmRunning) return;
-    swarmRunning = true;
-    swarmGuides.innerHTML = "";
-    swarmLayer.querySelectorAll(".swarm-agent").forEach((a) => a.remove());
+  function fadeFrame(frame) {
+    if (!frame) return;
+    try {
+      if (frame.animation) frame.animation.cancel();
+    } catch (err) {
+      /* ignore */
+    }
+    frame.shape
+      .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: "forwards" })
+      .finished.then(() => frame.shape.remove())
+      .catch(() => frame.shape.remove());
+  }
 
-    const targets = Array.from(document.querySelectorAll("[data-swarm]"));
-    targets.forEach((t) => {
-      if (t.dataset.swarm !== "type") t.classList.add("swarm-hidden");
+  function clearFrames() {
+    $$("rect", guideSvg).forEach((shape) => shape.remove());
+    [guideH, guideV].forEach((line) => (line.style.display = "none"));
+  }
+
+  /* ── typing ──────────────────────────────────────────────────── */
+
+  async function typeTask(task, agent) {
+    const chars = task.chars;
+    if (!chars || !chars.length) return;
+
+    
+
+    for (let i = 0; i < chars.length; i++) {
+      if (state.skipped) break;
+      const character = chars[i];
+      character.classList.add("on");
+
+      if (i % 2 === 0) {
+        const rect = character.getBoundingClientRect();
+        agent.placeCaret(rect);
+        if (i % 9 === 0) {
+          agent.x = rect.right + 6;
+          agent.y = rect.top + rect.height * 0.55;
+        }
+        await wait((13 / currentPace()) * jitter(0.55, 1.25));
+      }
+    }
+
+    if (state.skipped) chars.forEach((character) => character.classList.add("on"));
+    agent.hideCaret();
+  }
+
+  function revealTask(task) {
+    if (task.kind === "type" && task.chars) {
+      task.chars.forEach((character) => character.classList.add("on"));
+    } else {
+      task.el.classList.remove("is-hidden-build");
+    }
+  }
+
+  /* ── build / unbuild ─────────────────────────────────────────── */
+
+  async function buildTask(task, agent) {
+    if (task.busy || task.built) return;
+    task.busy = true;
+    agent.busy = true;
+
+    try {
+      let rect = task.el.getBoundingClientRect();
+      const targetX = clamp(rect.left + Math.min(rect.width * 0.3, 150), 18, window.innerWidth - 40);
+      const targetY = clamp(rect.top + Math.min(rect.height * 0.45, 26), 86, window.innerHeight - 48);
+
+      await agent.moveTo(targetX, targetY);
+
+      if (state.skipped) {
+        revealTask(task);
+        task.built = true;
+        return;
+      }
+
+      await wait(70 / currentPace());
+
+      rect = task.kind === "type" ? textBounds(task.el) : task.el.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) {
+        revealTask(task);
+        task.built = true;
+        return;
+      }
+
+      const frame = drawFrame(rect, agent.color, 430);
+      await wait(420 / currentPace());
+      markCorners(rect, agent.color);
+
+      if (state.skipped) {
+        revealTask(task);
+        task.built = true;
+        fadeFrame(frame);
+        return;
+      }
+
+      if (task.kind === "type" && task.chars && task.chars.length) {
+        fadeFrame(frame);
+        await typeTask(task, agent);
+      } else {
+        task.el.classList.remove("is-hidden-build");
+        await wait(280 / currentPace());
+        fadeFrame(frame);
+      }
+      task.built = true;
+    } catch (err) {
+      // Never leave content hidden because of a runtime hiccup.
+      revealTask(task);
+      task.built = true;
+    } finally {
+      task.busy = false;
+      agent.busy = false;
+      agent.hideCaret();
+      updateProgress();
+    }
+  }
+
+  async function unbuildTask(task, agent) {
+    if (task.busy || !task.built) return;
+    task.busy = true;
+    agent.busy = true;
+
+    try {
+      const rect = task.kind === "type" ? textBounds(task.el) : task.el.getBoundingClientRect();
+      await agent.moveTo(
+        clamp(rect.left + Math.min(rect.width * 0.25, 120), 18, window.innerWidth - 40),
+        clamp(rect.top + Math.min(rect.height * 0.4, 24), 84, window.innerHeight - 40),
+        { duration: 420 }
+      );
+
+      if (state.skipped) return;
+
+      const frame = drawFrame(rect, agent.color, 320);
+      await wait(300 / currentPace());
+
+      if (task.kind === "type" && task.chars) {
+        for (let i = task.chars.length - 1; i >= 0; i -= 1) {
+          task.chars[i].classList.remove("on");
+          if (i % 4 === 0) await wait(9 / currentPace());
+        }
+      } else {
+        task.el.classList.add("is-hidden-build");
+      }
+
+      fadeFrame(frame);
+      task.built = false;
+    } catch (err) {
+      task.built = false;
+    } finally {
+      task.busy = false;
+      agent.busy = false;
+      agent.hideCaret();
+      updateProgress();
+    }
+  }
+
+  /* ── scheduling ──────────────────────────────────────────────── */
+
+  let dir = 0;
+  let lastScrollY = window.scrollY;
+  let lastUnbuildAt = 0;
+  let completeAt = 0;
+  let retired = false;
+
+  function trackScroll() {
+    const y = window.scrollY;
+    if (y > lastScrollY + 1) {
+      dir = 1;
+      lastScrollY = y;
+    } else if (y < lastScrollY - 1) {
+      dir = -1;
+      lastScrollY = y;
+    }
+  }
+
+  function scheduleBuild() {
+    if (!state.started || state.skipped || dir === -1) return;
+    const free = agents.filter((agent) => !agent.busy);
+    if (!free.length) return;
+
+    for (let i = 0; i < tasks.length; i += 1) {
+      const task = tasks[i];
+      if (task.built || task.busy) continue;
+      if (task.el.getBoundingClientRect().top > window.innerHeight) break;
+
+      const agent = free.shift();
+      if (!agent) break;
+      buildTask(task, agent);
+    }
+  }
+
+  function scheduleUnbuild(now) {
+    if (!state.started || state.skipped || dir !== -1) return;
+    if (now - lastUnbuildAt < 380) return;
+
+    for (let i = tasks.length - 1; i >= 0; i -= 1) {
+      const task = tasks[i];
+      if (!task.built) continue;
+
+      const rect = task.el.getBoundingClientRect();
+      const visible = rect.top > window.innerHeight * 0.5 && rect.top < window.innerHeight + 260;
+      if (visible) {
+        const agent = agents.find((candidate) => !candidate.busy);
+        if (agent) {
+          lastUnbuildAt = now;
+          unbuildTask(task, agent);
+        }
+      }
+      break;
+    }
+  }
+
+  function updateGuides() {
+    const active = agents.find((agent) => agent.busy);
+    if (!active || state.skipped || !active.el.isConnected) {
+      guideH.style.display = "none";
+      guideV.style.display = "none";
+      return;
+    }
+
+    const x = active.rx + 3;
+    const y = active.ry + 3;
+
+    guideH.style.display = "block";
+    guideV.style.display = "block";
+    guideH.setAttribute("x1", "0");
+    guideH.setAttribute("y1", y);
+    guideH.setAttribute("x2", window.innerWidth);
+    guideH.setAttribute("y2", y);
+    guideV.setAttribute("x1", x);
+    guideV.setAttribute("y1", "0");
+    guideV.setAttribute("x2", x);
+    guideV.setAttribute("y2", window.innerHeight);
+  }
+
+  let hudLabel = "";
+
+  function updateHudLabel() {
+    if (!hudStatus) return;
+    const done = tasks.every((task) => task.built);
+    const busy = agents.some((agent) => agent.busy);
+    const waitingForScroll = !tasks.some(
+      (task) => !task.built && task.el.getBoundingClientRect().top < window.innerHeight
+    );
+
+    let label = "waiting";
+    if (done) label = "built";
+    else if (busy) label = "building";
+    else if (waitingForScroll) label = "scroll to build";
+
+    if (label !== hudLabel) {
+      hudLabel = label;
+      hudStatus.textContent = label;
+      if (hud) hud.classList.toggle("is-idle", label === "scroll" || label === "waiting");
+    }
+  }
+
+  function maybeRetire(now) {
+    const done = tasks.every((task) => task.built);
+
+    if (!done) {
+      completeAt = 0;
+      if (retired) {
+        retired = false;
+        agents.forEach((agent) => agent.show());
+      }
+      return;
+    }
+
+    if (!completeAt) completeAt = now;
+    const busy = agents.some((agent) => agent.busy);
+
+    if (!retired && !busy && now - completeAt > 1100) {
+      retired = true;
+      agents.forEach((agent) => agent.fade());
+      guideH.style.display = "none";
+      guideV.style.display = "none";
+      if (hud) hud.classList.add("is-hidden");
+    }
+  }
+
+  function tick(now) {
+    agents.forEach((agent) => agent.animate(now));
+    trackScroll();
+    scheduleBuild();
+    scheduleUnbuild(now);
+    updateGuides();
+    updateHudLabel();
+    maybeRetire(now);
+    window.requestAnimationFrame(tick);
+  }
+
+  /* ── controls ────────────────────────────────────────────────── */
+
+  function revealEverything() {
+    tasks.forEach((task) => {
+      revealTask(task);
+      task.built = true;
+    });
+    clearFrames();
+    updateProgress();
+  }
+
+  function skipAll() {
+    state.skipped = true;
+    state.started = true;
+    revealEverything();
+    agents.forEach((agent) => {
+      agent.busy = false;
+      agent.stop();
+      agent.fade();
+    });
+    guideH.style.display = "none";
+    guideV.style.display = "none";
+    clearFrames();
+  }
+
+  function replay() {
+    state.skipped = false;
+    state.started = false;
+
+    const previous = root.style.scrollBehavior;
+    root.style.scrollBehavior = "auto";
+    window.scrollTo(0, 0);
+    root.style.scrollBehavior = previous;
+
+    dir = 0;
+    lastScrollY = 0;
+    lastUnbuildAt = 0;
+    completeAt = 0;
+    retired = false;
+
+    tasks.forEach((task) => {
+      task.built = false;
+      task.busy = false;
+      if (task.kind === "type" && task.chars) {
+        task.chars.forEach((character) => character.classList.remove("on"));
+      } else {
+        task.el.classList.add("is-hidden-build");
+      }
     });
 
-    const agentEls = {
-      layout: createAgentEl(AGENTS[0]),
-      editor: createAgentEl(AGENTS[1]),
-      scan: createAgentEl(AGENTS[2])
+    clearFrames();
+    if (hud) hud.classList.remove("is-hidden");
+    updateProgress();
+
+    agents.forEach((agent) => {
+      agent.busy = false;
+      agent.stop();
+      agent.show();
+      agent.x = -170 - agent.index * 46;
+      agent.y = 150 + agent.index * 92;
+      agent.rx = agent.x;
+      agent.ry = agent.y;
+    });
+
+    // Let the reset paint before the swarm flies back in.
+    window.requestAnimationFrame(() => {
+      state.started = true;
+    });
+  }
+
+  const speedButtons = $$(".seg-btn");
+  speedButtons.forEach((button) => {
+    button.classList.toggle("is-active", Number(button.dataset.speed) === state.speed);
+    button.addEventListener("click", () => {
+      state.speed = Number(button.dataset.speed) || 1;
+      store.set("kokonut-speed", String(state.speed));
+      speedButtons.forEach((item) => item.classList.toggle("is-active", item === button));
+    });
+  });
+
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      theme = theme === "midnight" ? "paper" : "midnight";
+      root.setAttribute("data-theme", theme);
+      store.set("kokonut-theme", theme);
+      paintThemeButton(theme);
+      buildAgents();
+    });
+  }
+
+  const replayButtons = [$("#replay-btn"), $("#footer-replay")];
+  replayButtons.forEach((button) => {
+    if (button) button.addEventListener("click", replay);
+  });
+
+  const skipButtons = [$("#skip-btn"), $("#hud-skip")];
+  skipButtons.forEach((button) => {
+    if (button) button.addEventListener("click", skipAll);
+  });
+
+  /* ── keyboard ────────────────────────────────────────────────── */
+
+  document.addEventListener("keydown", (event) => {
+    const tag = (event.target && event.target.tagName) || "";
+    const typing = tag === "INPUT" || tag === "TEXTAREA" || (event.target && event.target.isContentEditable);
+
+    if (event.key === "/" && !typing) {
+      event.preventDefault();
+      if (searchInput) searchInput.focus();
+      return;
+    }
+
+    if (event.key === "Escape" && searchInput && document.activeElement === searchInput) {
+      searchInput.value = "";
+      searchInput.blur();
+      return;
+    }
+
+    if ((event.key === "r" || event.key === "R") && !typing) {
+      event.preventDefault();
+      replay();
+      return;
+    }
+
+    if ((event.key === "s" || event.key === "S") && !typing && event.altKey) {
+      skipAll();
+    }
+  });
+
+  /* ── wobble the layout when things move ──────────────────────── */
+
+  window.addEventListener(
+    "resize",
+    () => {
+      clearFrames();
+      agents.forEach((agent) => agent.hideCaret());
+    },
+    { passive: true }
+  );
+
+  window.addEventListener(
+    "scroll",
+    () => {
+      agents.forEach((agent) => agent.hideCaret());
+      clearFrames();
+    },
+    { passive: true }
+  );
+
+  /* ── go ──────────────────────────────────────────────────────── */
+
+  window.requestAnimationFrame(tick);
+
+  if (reduceMotion) {
+    root.classList.add("is-reduced");
+    skipAll();
+  } else {
+    const begin = () => {
+      if (state.started) return;
+      state.started = true;
     };
 
-    hudStatus.textContent = "assembling…";
-    hudPercent.textContent = "0%";
-    hudFill.style.width = "0%";
-
-    const total = targets.length;
-    let done = 0;
-
-    for (const target of targets) {
-      const role = target.dataset.swarm;
-      const agent = role === "type" ? AGENTS[1] : role === "scan" ? AGENTS[2] : AGENTS[0];
-      const agentEl = agentEls[agent.id];
-
-      // Accurate target coordinates
-      const rect = target.getBoundingClientRect();
-      const tx = rect.left + (role === "type" ? 6 : rect.width * 0.5);
-      const ty = rect.top + (role === "type" ? rect.height * 0.5 : 14);
-
-      drawGuideBox(rect, agent.color);
-      await moveAgent(agent, agentEl, tx, ty, 320);
-      checkBump(agent, agentEl, AGENTS, agentEls);
-
-      if (role === "type") {
-        const original = target.textContent.trim();
-        await typeText(target, original, 13);
-      } else if (role === "scan") {
-        target.classList.remove("swarm-hidden");
-        target.classList.add("swarm-scanning");
-        setTimeout(() => target.classList.remove("swarm-scanning"), 600);
-      } else {
-        target.classList.remove("swarm-hidden");
-      }
-
-      spawnSparks(tx, ty, agent.color);
-      done++;
-      const pct = Math.round((done / total) * 100);
-      hudPercent.textContent = `${pct}%`;
-      hudFill.style.width = `${pct}%`;
-      hudStatus.textContent = pct < 100 ? `building ${target.dataset.swarmLabel || "node"}…` : "build complete";
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === "function") {
+      document.fonts.ready.then(() => window.setTimeout(begin, 160));
+      window.setTimeout(begin, 1400);
+    } else {
+      window.setTimeout(begin, 200);
     }
-
-    // Playful sign-off
-    sayBubble(agentEls.layout, "CLEAN ✨", 900);
-    sayBubble(agentEls.editor, "NAILED IT", 900);
-    sayBubble(agentEls.scan, "GG!", 900);
-
-    swarmGuides.innerHTML = "";
-    setTimeout(() => {
-      Object.values(agentEls).forEach((el) => {
-        el.style.opacity = "0";
-        setTimeout(() => el.remove(), 400);
-      });
-      swarmRunning = false;
-    }, 850);
-  }
-
-  replayBtn.addEventListener("click", runSwarm);
-
-  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!prefersReduced) {
-    setTimeout(runSwarm, 220);
-  } else {
-    hudStatus.textContent = "ready";
-    hudPercent.textContent = "100%";
-    hudFill.style.width = "100%";
   }
 })();
