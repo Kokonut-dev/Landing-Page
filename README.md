@@ -12,6 +12,11 @@ No build step, no dependencies, no images. Open `index.html`, or:
 python3 -m http.server 8000
 ```
 
+The stylesheet and script are linked with a version query (`styles.css?v=…`,
+`script.js?v=…`). Bump it whenever either file changes: browsers hold on to a
+cached CSS file against a freshly fetched page, which shows up as new markup
+with no styles at all.
+
 ## Files
 
 | File | What it does |
