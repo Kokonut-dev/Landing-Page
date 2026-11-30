@@ -518,10 +518,10 @@ kbd {
 .pins {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
+  gap: 0;
   margin-top: clamp(30px, 4vw, 52px);
-  background: var(--line);
   border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
 }
 
 .pin {
@@ -530,7 +530,8 @@ kbd {
   flex-direction: column;
   gap: 10px;
   padding: 20px clamp(16px, 1.6vw, 24px) 22px;
-  background: var(--paper);
+  /* the cell's own hairlines: nothing shows until the cell has been drawn */
+  box-shadow: inset -1px 0 0 var(--line), inset 0 -1px 0 var(--line);
   overflow: hidden;
   isolation: isolate;
   transition: opacity 0.45s ease;
