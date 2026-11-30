@@ -148,11 +148,13 @@ depth planes, and the wheel is the camera.
   up a little depth-of-field blur and dims at the edges, then settles flat again
   the moment you stop — the 3D is something the scroll does, not a state the
   page sits in.
-- Behind it all, a fixed field of warm and teal haze drifts at two different
-  rates, plus a vignette that comes up only while you are flying.
+- The paper behind it is one flat colour — warm cream, or midnight's near
+  black — with nothing drifting across it but the grain. The only shading is a
+  vignette that comes up while you are flying, so the depth is the scroll's,
+  not the wallpaper's.
 - All of it is a `requestAnimationFrame` loop reading `scrollY`: no libraries,
   no scroll listeners doing layout work, and `prefers-reduced-motion` turns the
-  whole thing off (planes stay flat, the haze is not rendered).
+  whole thing off (planes stay flat, nothing blurs, the paper never moves).
 
 ## Credit
 
