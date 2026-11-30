@@ -191,7 +191,7 @@ svg {
   transition-delay: 0.22s;
 }
 
-/* a piece of the rule is missing: one of the cursors has it */
+/* the rule is one unbroken stroke until a cursor takes the piece out of it */
 .margin-rule::after {
   content: "";
   position: absolute;
@@ -200,6 +200,13 @@ svg {
   width: 11px;
   height: 84px;
   background: var(--paper);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.margins.is-stolen-left .margin-rule.is-left::after,
+.margins.is-stolen-right .margin-rule.is-right::after {
+  opacity: 1;
 }
 
 .margin-run,
@@ -377,7 +384,8 @@ html.is-ruled .crop {
   }
 }
 
-/* the piece they fight over: a straight line, torn out of the margin rule */
+/* the piece they fight over: a straight line that lives inside the margin
+   rule, and is invisible until somebody pulls it out */
 .mp-line {
   position: absolute;
   top: 0;
@@ -387,9 +395,14 @@ html.is-ruled .crop {
   margin-top: -1px;
   border-radius: 1px;
   background: var(--ink);
-  opacity: 0.82;
   transform-origin: 0 0;
   will-change: transform;
+  opacity: 0;
+  transition: opacity 0.14s linear;
+}
+
+.mp-line.is-out {
+  opacity: 0.82;
 }
 
 .mp-spark {
