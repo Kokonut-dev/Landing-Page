@@ -1653,8 +1653,6 @@
 
   const DEPTH = 1500;
   const planes = $$(".hero, .section, .footer");
-  const washA = $(".wash-a");
-  const washB = $(".wash-b");
   let planeBoxes = [];
   let depthFrame = 0;
   let lastDepthY = window.scrollY;
@@ -1717,24 +1715,6 @@
       el.style.filter = soft > 0.15 ? "blur(" + soft.toFixed(2) + "px)" : "";
       el.style.zIndex = String(10 + Math.round(z / 34));
     });
-
-    // the haze behind the paper drifts slower than the page — the parallax floor
-    if (washA) {
-      washA.style.transform =
-        "translate3d(0," +
-        (clamp(-y * 0.035, -120, 120) + clamp(velocity * -0.5, -60, 60)).toFixed(1) +
-        "px,0) scale(" +
-        (1 + Math.min(0.14, Math.abs(velocity) * 0.0012)).toFixed(3) +
-        ")";
-    }
-    if (washB) {
-      washB.style.transform =
-        "translate3d(0," +
-        (clamp(-y * 0.07, -190, 190) + clamp(velocity * 0.4, -50, 50)).toFixed(1) +
-        "px,0) scale(" +
-        (1 + Math.min(0.1, Math.abs(velocity) * 0.0008)).toFixed(3) +
-        ")";
-    }
   }
 
   function depthLoop() {
