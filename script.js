@@ -1517,13 +1517,21 @@
         ty: 0,
         heading: 0,
         said: null,
-        wanderAt: 0,
-        dodgeAt: 0
+        dodgeAt: 0,
+        // the ellipse its target travels on — this is what keeps it moving
+        ax: 0,
+        ay: 0,
+        rx: 0,
+        ry: 0,
+        rate: 0,
+        phase: 0,
+        free: false
       };
     }
 
     const one = makeCursor("is-a");
     const two = makeCursor("is-b");
+    two.phase = 2.1;
 
     const spark = document.createElement("span");
     spark.className = "mp-spark";
@@ -1538,14 +1546,28 @@
     let step = 0;
     let last = 0;
     let side = "left";
-    let locked = false;
     let follow = true;
     let dropped = false;
     let carrier = null;
     let runner = one;
     let chaser = two;
     let swing = null;
+    let stolen = false;
+    let delivering = false;
+    let slideUntil = 0;
     const steps = [];
+
+    // The line is part of the rule until someone takes it: the rule's gap only
+    // exists while the bar is out, so the page looks untouched beforehand.
+    function setStolen(on) {
+      if (stolen === on) return;
+      stolen = on;
+      lineEl.classList.toggle("is-out", on);
+      if (marginsEl) {
+        marginsEl.classList.toggle("is-stolen-left", on && side === "left");
+        marginsEl.classList.toggle("is-stolen-right", on && side === "right");
+      }
+    }
 
     function clamp(v, lo, hi) {
       return v < lo ? lo : v > hi ? hi : v;
@@ -1648,11 +1670,57 @@
       );
     }
 
-    function wander(now) {
+    // A hand never stops, so its target is never a fixed point: it travels an
+    // ellipse around a centre. Change the centre and it changes direction
+    // without ever arriving anywhere.
+    function orbit(c, x, y, rx, ry, rate) {
+      c.rx = Math.min(rx, (bounds(side).maxX - bounds(side).minX) / 2);
+      c.ry = Math.min(ry, (bounds(side).maxY - bounds(side).minY) / 2);
+      c.rate = rate;
+      keepCentre(c, x, y);
+    }
+
+    // the ellipse has to fit in the margin, or the target sits on a clamp and
+    // the hand crawls; centres are pulled in by the radius they need
+    function keepCentre(c, x, y) {
+      if (c.free) {
+        c.ax = x;
+        c.ay = y;
+        return;
+      }
       const b = bounds(side);
-      runner.tx = b.minX + Math.random() * (b.maxX - b.minX);
-      runner.ty = b.minY + Math.random() * (b.maxY - b.minY);
-      runner.wanderAt = now;
+      c.ax = clamp(x, b.minX + c.rx, b.maxX - c.rx);
+      c.ay = clamp(y, b.minY + c.ry, b.maxY - c.ry);
+    }
+
+    function drive(c, now, b) {
+      if (!c.rate) return;
+      const t = now / 1000 + c.phase;
+      const a = t * c.rate;
+      const sway = Math.sin(t * 0.31 + c.phase * 2) * 0.22;
+      const x = c.ax + Math.cos(a) * c.rx * (1 + sway);
+      const y = c.ay + Math.sin(a * 0.79 + 0.9) * c.ry * (1 - sway);
+      c.tx = c.free ? x : clamp(x, b.minX, b.maxX);
+      c.ty = c.free ? y : clamp(y, b.minY, b.maxY);
+    }
+
+    // the wide patrol, and the loping run through it
+    function roam(c, now) {
+      const b = bounds(side);
+      orbit(
+        c,
+        (b.minX + b.maxX) / 2,
+        (b.minY + b.maxY) / 2,
+        ((b.maxX - b.minX) / 2) * 0.84,
+        ((b.maxY - b.minY) / 2) * 0.8,
+        1.15
+      );
+      drive(c, now, b);
+    }
+
+    // a hand that has stopped to do something still shifts its weight
+    function hover(c, x, y, r, rate) {
+      orbit(c, x, y, r, r * 0.85, rate);
     }
 
     // a hand doesn't turn on a point: it leans and overshoots a little
@@ -1661,10 +1729,10 @@
       const dx = c.x - from.x;
       const dy = c.y - from.y;
       const d = Math.hypot(dx, dy) || 1;
-      c.tx = clamp(c.x + (dx / d) * 190, b.minX, b.maxX);
-      c.ty = clamp(c.y + (dy / d) * 190, b.minY, b.maxY);
-      c.vx += (dx / d) * 280;
-      c.vy += (dy / d) * 280;
+      c.vx += (dx / d) * 300;
+      c.vy += (dy / d) * 300;
+      // it doesn't stop and turn: the line it is running slides away
+      keepCentre(c, c.ax + (dx / d) * 54, c.ay + (dy / d) * 54);
     }
 
     function seek(c, dt, w, z, vmax) {
@@ -1730,8 +1798,11 @@
 
     function startSwing(now, victim, hard) {
       if (carrier) {
-        carrier.tx = carrier.x;
-        carrier.ty = carrier.y;
+        // the hand doesn't stop to swing: it steps into the strike and keeps going
+        const dx = victim.x - carrier.x;
+        const dy = victim.y - carrier.y;
+        const d = Math.hypot(dx, dy) || 1;
+        orbit(carrier, carrier.x + (dx / d) * 48, carrier.y + (dy / d) * 48, 22, 20, 2.9);
       }
       const aim = Math.atan2(victim.y + 9 - stick.y, victim.x + 9 - stick.x);
       swing = { t0: now, aim: aim, victim: victim, hard: hard, done: false };
@@ -1745,72 +1816,85 @@
 
     function enter(now) {
       const b = bounds(side);
+      // they come up over the bottom edge of the paper rather than appear
       one.x = b.minX + (b.maxX - b.minX) * 0.3;
-      one.y = window.innerHeight + 60;
-      two.x = one.x + 58;
-      two.y = window.innerHeight + 130;
+      one.y = window.innerHeight + 70;
+      two.x = one.x + 52;
+      two.y = window.innerHeight + 140;
       one.vx = one.vy = two.vx = two.vy = 0;
+      one.free = two.free = false;
       runner = one;
       chaser = two;
       carrier = null;
       dropped = false;
-      locked = false;
+      delivering = false;
       follow = true;
       swing = null;
-      wander(now);
+      roam(runner, now);
       chaser.tx = runner.x;
       chaser.ty = runner.y;
+      setStolen(false);
       restLine();
       paintCursor(one, now, 0);
       paintCursor(two, now, 2.1);
     }
 
     steps.push({ at: 0, run: (now) => enter(now) });
-    steps.push({ at: 700, run: (now) => wander(now) });
+
+    // the chase, going nowhere in particular
+    steps.push({ at: 900, run: (now) => roam(runner, now) });
+
+    // it drifts over to the rule and slides along it, looking for the seam
     steps.push({
-      at: 4700,
+      at: 4400,
       run: () => {
-        locked = true;
+        const b = bounds(side);
         const n = notch();
-        runner.tx = n.x + 12;
-        runner.ty = n.y + 34;
+        // a wide loop that keeps swinging past the rule: close enough to snatch
+        // from, wide enough that the chase has somewhere to go
+        orbit(runner, b.minX + 82, n.y + 6, 54, 82, 1.55);
       }
     });
+
+    // takes the line out of the rule and runs with it
     steps.push({
       at: 5650,
       run: (now) => {
-        // it takes the line out of the rule and runs with it
         carrier = runner;
         dropped = false;
+        delivering = false;
+        slideUntil = now + 240;
+        setStolen(true);
         say(chaser, "hey —", 1100);
         const b = bounds(side);
-        runner.tx = b.minX + (b.maxX - b.minX) * 0.55;
-        runner.ty = b.minY + 30;
-        runner.wanderAt = now;
+        orbit(runner, b.maxX - 48, b.minY + 78, (b.maxX - b.minX) * 0.42, 82, 1.45);
       }
     });
+
     steps.push({
       at: 6800,
       run: () => {
         const b = bounds(side);
-        runner.tx = b.maxX - 10;
-        runner.ty = b.minY + 14;
+        orbit(runner, b.maxX - 26, b.minY + 36, (b.maxX - b.minX) * 0.24, 44, 1.75);
       }
     });
+
     steps.push({ at: 7300, run: (now) => startSwing(now, chaser, false) });
+
     steps.push({
       at: 7750,
       run: () => {
         // having ducked, it goes straight back for the line
         follow = false;
-        chaser.tx = stick.x + 32;
-        chaser.ty = stick.y + 24;
+        hover(chaser, stick.x + 30, stick.y + 22, 24, 3.0);
       }
     });
+
     steps.push({ at: 8100, run: (now) => startSwing(now, chaser, true) });
+
     steps.push({
       at: 9100,
-      run: () => {
+      run: (now) => {
         // the line is let go and settles on the floor of the margin
         const b = bounds(side);
         carrier = null;
@@ -1818,45 +1902,76 @@
         stick.tx = clamp(stick.x + 26, b.minX, b.maxX);
         stick.ty = b.maxY - 8;
         say(runner, "mine", 1500);
+        roam(runner, now);
       }
     });
+
     steps.push({
       at: 10400,
       run: () => {
-        const chaserAt = { x: stick.tx, y: stick.ty };
-        chaser.tx = chaserAt.x - 10;
-        chaser.ty = chaserAt.y - 12;
         follow = false;
+        hover(chaser, stick.x - 12, stick.y - 14, 26, 2.9);
       }
     });
+
     steps.push({
       at: 11400,
       run: () => {
         carrier = chaser;
         dropped = false;
+        slideUntil = 0;
         say(chaser, "got it", 1100);
+        const b = bounds(side);
         const n = notch();
-        chaser.tx = n.x + 14;
-        chaser.ty = n.y + 30;
+        orbit(chaser, n.x + Math.min(96, (b.maxX - b.minX) * 0.3), n.y + 10, (b.maxX - b.minX) * 0.2, 58, 1.6);
       }
     });
+
     steps.push({
-      at: 13200,
+      at: 12300,
       run: () => {
-        // it goes back in the rule, and the loser has opinions
+        // the bar lines up with the rule and goes in ahead of the hand
+        delivering = true;
+        const n = notch();
+        hover(chaser, n.x + 26, n.y + 36, 17, 3.1);
+      }
+    });
+
+    steps.push({
+      at: 13150,
+      run: () => {
         carrier = null;
-        follow = false;
+        delivering = false;
+        dropped = false;
+        // no loitering: the chase picks straight back up
+        follow = true;
         say(runner, "hmph", 1200);
       }
     });
+
     steps.push({
-      at: 14300,
+      at: 14200,
       run: () => {
         const swap = runner;
         runner = chaser;
         chaser = swap;
-        locked = false;
         follow = true;
+      }
+    });
+
+    // and they run off the bottom of the paper, still chasing each other, so
+    // the loop can restart without anyone being seen to jump
+    steps.push({
+      at: 14400,
+      run: () => {
+        const b = bounds(side);
+        const cx = (b.minX + b.maxX) / 2;
+        follow = false;
+        swing = null;
+        carrier = null;
+        one.free = two.free = true;
+        orbit(runner, cx + 40, window.innerHeight + 210, 26, 24, 1.25);
+        orbit(chaser, cx - 50, window.innerHeight + 300, 30, 22, 1.45);
       }
     });
 
@@ -1888,17 +2003,23 @@
 
       const b = bounds(side);
 
+      // both hands are always being pulled somewhere that is itself moving
+      drive(runner, now, b);
+      drive(chaser, now, b);
+
       if (follow) {
-        chaser.tx = clamp(runner.x + runner.vx * 0.14 - 17, b.minX, b.maxX);
-        chaser.ty = clamp(runner.y + runner.vy * 0.14 - 13, b.minY, b.maxY);
+        // it runs the same line, a hand's length back: a chase, not a convoy
+        const sp = Math.hypot(runner.vx, runner.vy);
+        const bx = sp > 20 ? runner.vx / sp : 1;
+        const by = sp > 20 ? runner.vy / sp : 0;
+        chaser.tx = clamp(runner.x - bx * 82 + runner.vx * 0.08, b.minX, b.maxX);
+        chaser.ty = clamp(runner.y - by * 82 + runner.vy * 0.08, b.minY, b.maxY);
       }
 
-      if (!locked && now - runner.wanderAt > 1100) wander(now);
-
       // being chased makes you flinch away from the hand
-      if (!swing && now - runner.dodgeAt > 420) {
+      if (!swing && !runner.free && now - runner.dodgeAt > 380) {
         const gap = Math.hypot(chaser.x - runner.x, chaser.y - runner.y);
-        if (gap < 104) {
+        if (gap < 96) {
           dodge(runner, chaser);
           runner.dodgeAt = now;
         }
@@ -1929,7 +2050,7 @@
           swing = null;
         }
       } else if (carrier) {
-        stick.at = carrier.heading + 2.45;
+        stick.at = now < slideUntil ? Math.PI / 2 : carrier.heading + 2.45;
       } else if (dropped) {
         stick.at = 0.12;
       } else {
@@ -1939,9 +2060,17 @@
         stick.at = Math.PI / 2;
       }
 
-      if (carrier) {
+      if (carrier && !delivering) {
         stick.tx = carrier.x + 9;
         stick.ty = carrier.y + 17;
+      }
+
+      if (delivering && !swing) {
+        // on the way home the bar lines up with the rule and goes in first
+        const n = notch();
+        stick.tx = n.x;
+        stick.ty = n.y;
+        stick.at = Math.PI / 2;
       }
 
       // grip: a looser spring than the hand, so the line trails behind it
@@ -1962,13 +2091,28 @@
       if (stick.a > Math.PI) stick.a -= Math.PI * 2;
       else if (stick.a < -Math.PI) stick.a += Math.PI * 2;
 
+      if (delivering && stolen && !swing) {
+        const n = notch();
+        if (Math.abs(stick.x - n.x) < 4 && Math.abs(stick.y - n.y) < 4 && Math.abs(stick.a - Math.PI / 2) < 0.22) {
+          stick.x = stick.tx = n.x;
+          stick.y = stick.ty = n.y;
+          stick.vx = stick.vy = 0;
+          stick.a = stick.at = Math.PI / 2;
+          stick.av = 0;
+          delivering = false;
+          dropped = false;
+          setStolen(false);
+        }
+      }
+
       seek(runner, dt, 12.5, 0.92, 1500);
-      seek(chaser, dt, 10.5, 0.95, 1300);
+      seek(chaser, dt, 10.8, 0.95, 1350);
 
       // the paper ends: a flung hand stops at the edge instead of leaving it
       const edgeX = window.innerWidth - 20;
       const edgeY = window.innerHeight - 20;
       [runner, chaser].forEach((c) => {
+        if (c.free) return; // leaving the paper at the end of the loop
         if (c.x > edgeX) { c.x = edgeX; c.vx = Math.min(c.vx, 0); }
         else if (c.x < 4) { c.x = 4; c.vx = Math.max(c.vx, 0); }
         if (c.y > edgeY) { c.y = edgeY; c.vy = Math.min(c.vy, 0); }
@@ -2003,14 +2147,17 @@
       playing = false;
       carrier = null;
       dropped = false;
+      delivering = false;
       follow = true;
-      locked = false;
       swing = null;
       step = 0;
       last = 0;
+      one.free = two.free = false;
       if (one.said) one.said.remove();
       if (two.said) two.said.remove();
       one.said = two.said = null;
+      setStolen(false);
+      restLine();
       marginStage.classList.remove("is-on");
     }
 
