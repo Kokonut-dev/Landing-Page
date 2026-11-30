@@ -614,6 +614,229 @@ kbd {
   color: var(--ink-soft);
 }
 
+.pin-meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.pin-tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+/* ── the folder (pin 03) ────────────────────────────────────── */
+
+.folder-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(22, 21, 15, 0.24);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  -webkit-backdrop-filter: blur(1.5px);
+  backdrop-filter: blur(1.5px);
+}
+
+[data-theme="midnight"] .folder-scrim {
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.folder-scrim.is-on {
+  opacity: 1;
+}
+
+.folder {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 61;
+  width: min(394px, 100vw);
+  display: flex;
+  flex-direction: column;
+  padding: 26px clamp(18px, 2.4vw, 30px) 20px;
+  background: var(--paper);
+  border-left: 1px solid var(--line-strong);
+  box-shadow: -36px 0 80px -46px rgba(22, 21, 15, 0.6);
+  transform: translateX(102%);
+  visibility: hidden;
+  transition: transform 0.52s var(--ease), visibility 0.52s;
+  overflow: hidden;
+}
+
+.folder.is-open {
+  transform: none;
+  visibility: visible;
+}
+
+.folder-head {
+  position: relative;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.folder-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.folder-rule {
+  width: 22px;
+  height: 1px;
+  background: var(--accent);
+}
+
+.folder-title {
+  margin-top: 7px;
+  font-family: var(--serif);
+  font-size: clamp(2.2rem, 3vw, 2.7rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.folder-close {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+
+.folder-close:hover,
+.folder-close:focus-visible {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.folder-list {
+  flex: 1;
+  min-height: 0;
+  margin-top: 4px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.folder-list li {
+  border-bottom: 1px solid var(--line);
+}
+
+.folder-item {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 13px;
+  padding: 14px 8px;
+  isolation: isolate;
+  /* the ink wipe travels from below: it must not bleed into the next row */
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.42s ease, transform 0.5s var(--ease), color 0.3s ease;
+}
+
+.folder.is-open .folder-item {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--i, 0) * 42ms);
+}
+
+.folder-item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ink);
+  transform: translateY(101%);
+  transition: transform 0.45s var(--ease);
+}
+
+.folder-item:hover::before,
+.folder-item:focus-visible::before {
+  transform: none;
+}
+
+.folder-item:hover,
+.folder-item:focus-visible {
+  color: var(--paper);
+}
+
+.folder-num {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+  transition: color 0.3s ease;
+}
+
+.folder-item:hover .folder-num,
+.folder-item:focus-visible .folder-num {
+  color: var(--accent);
+}
+
+.folder-name {
+  font-family: var(--serif);
+  font-size: 1.55rem;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.folder-note {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  transition: color 0.3s ease;
+}
+
+.folder-item:hover .folder-note,
+.folder-item:focus-visible .folder-note {
+  color: var(--accent);
+}
+
+.folder-foot {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.folder-foot kbd {
+  margin-right: 2px;
+}
+
+/* the folder owns the screen while it is open */
+html.has-folder .build-hud {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ── scratch & colophon ─────────────────────────────────────── */
 
 .scratch {
