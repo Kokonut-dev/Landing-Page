@@ -215,7 +215,89 @@
 
   function openPin(number) {
     const pin = pins[number - 1];
-    if (pin) window.location.assign(pin.href);
+    if (!pin) return;
+    if (pin.dataset.folder) {
+      openFolder();
+      return;
+    }
+    window.location.assign(pin.href);
+  }
+
+  /* ── the folder: pin 03 opens a shelf on the right ───────────── */
+
+  const folder = $("#folder-google");
+  const folderScrim = $("#folder-scrim");
+  const folderPin = $(".pin-folder");
+  const folderClose = $("#folder-close");
+  let folderOpen = false;
+
+  function openFolder() {
+    if (!folder || folderOpen) return;
+    folderOpen = true;
+    folder.classList.add("is-open");
+    folder.removeAttribute("inert");
+    folder.setAttribute("aria-hidden", "false");
+    if (folderPin) folderPin.setAttribute("aria-expanded", "true");
+    if (folderScrim) folderScrim.hidden = false;
+    document.documentElement.classList.add("has-folder");
+    window.requestAnimationFrame(() => {
+      if (folderScrim) folderScrim.classList.add("is-on");
+    });
+    window.setTimeout(() => {
+      const first = folder.querySelector(".folder-item");
+      if (folderOpen && first) first.focus({ preventScroll: true });
+    }, 240);
+  }
+
+  function closeFolder(restore) {
+    if (!folder || !folderOpen) return;
+    folderOpen = false;
+    const inside = folder.contains(document.activeElement);
+    folder.classList.remove("is-open");
+    folder.setAttribute("aria-hidden", "true");
+    folder.setAttribute("inert", "");
+    if (folderPin) folderPin.setAttribute("aria-expanded", "false");
+    if (folderScrim) {
+      folderScrim.classList.remove("is-on");
+      window.setTimeout(() => {
+        if (!folderOpen) folderScrim.hidden = true;
+      }, 460);
+    }
+    document.documentElement.classList.remove("has-folder");
+    if (restore && (inside || !document.activeElement || document.activeElement === document.body)) {
+      if (folderPin) folderPin.focus({ preventScroll: true });
+    }
+  }
+
+  function trapFolder(event) {
+    const items = Array.prototype.slice.call(
+      folder.querySelectorAll("a[href], button:not([disabled])")
+    );
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  if (folderPin) {
+    folderPin.addEventListener("click", (event) => {
+      // an anchor, so it still goes somewhere sensible without JavaScript
+      event.preventDefault();
+      openFolder();
+    });
+  }
+  if (folderClose) folderClose.addEventListener("click", () => closeFolder(true));
+  if (folderScrim) folderScrim.addEventListener("click", () => closeFolder(true));
+  if (folder) {
+    folder.addEventListener("click", (event) => {
+      if (event.target.closest && event.target.closest(".folder-item")) closeFolder(false);
+    });
   }
 
   /* ── scratch: the one thing on the page that is yours ────────── */
@@ -1494,6 +1576,10 @@
       tag === "INPUT" || tag === "TEXTAREA" || Boolean(target && target.isContentEditable);
 
     if (event.key === "Escape") {
+      if (folderOpen) {
+        closeFolder(true);
+        return;
+      }
       if (searchInput && document.activeElement === searchInput) {
         searchInput.value = "";
         syncSearchGhost();
@@ -1517,6 +1603,12 @@
     }
 
     if (typing || event.metaKey || event.ctrlKey) return;
+
+    // while the shelf is open the keyboard belongs to it
+    if (folderOpen) {
+      if (event.key === "Tab") trapFolder(event);
+      return;
+    }
 
     if (event.key === "/") {
       event.preventDefault();

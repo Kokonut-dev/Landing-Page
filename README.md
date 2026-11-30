@@ -1,7 +1,7 @@
 # Kokonut — Home base
 
-A quiet personal start page: search, six places, and a note that stays in your
-browser. Reload it and the whole page is built in front of you — drawn, typed and
+A quiet personal start page: search, six places (one of them a folder), and a
+note that stays in your browser. Reload it and the whole page is built in front of you — drawn, typed and
 inked by three cursor agents — then taken apart again if you scroll back up.
 
 ## Run it
@@ -29,7 +29,10 @@ One screen holds the things you actually open a tab to do:
   agents have drawn it: type anywhere and it is there, cursor in place.
 - **Six places** — one bordered grid, one key each: press `1`–`6` to go, or
   click. They navigate in place, the way a speed dial should; `⌘`/`ctrl`-click
-  still opens a new tab.
+  still opens a new tab. GitHub, YouTube, Google, ManageBac, ChatGPT, Arena.
+- **A folder** — the Google pin does not load a page, it slides a shelf in from
+  the right: Gmail first, then Docs, Sheets, Slides, Forms, Drive, Calendar,
+  Meet, Keep. `3` opens it, `esc` closes it, the rest of the grid stays put.
 - **A clock** — top right, the only place the time appears.
 - **Scratch** — one note that lives in `localStorage` and survives the tab
   closing. No account, no sync, nothing leaves the browser.
@@ -41,8 +44,8 @@ One screen holds the things you actually open a tab to do:
 | --- | --- |
 | any letter | starts a search — the page is a start page, so the first thing you type is the first thing it does |
 | `/` | focus search (needed before a query that starts with a digit) |
-| `1`–`6` | open that place |
-| `esc` | clear and let go of the field |
+| `1`–`6` | open that place (`3` opens the Google folder) |
+| `esc` | close the folder, or clear and let go of the field |
 | `alt`+`r` | rebuild the page |
 | `alt`+`s` | skip the build |
 | theme toggle | paper / midnight, remembered |
