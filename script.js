@@ -148,6 +148,30 @@
 
   const searchBar = $("#search-bar");
 
+  // If you start using the search before the cursors have drawn it, it is built
+  // on the spot — the page never makes you type into a box that is not there yet.
+  function finishSearchArea() {
+    if (typeof tasks === "undefined" || !searchForm) return;
+    let node = searchForm.parentElement;
+    while (node && node !== document.body) {
+      if (node.classList && node.dataset && node.dataset.build) {
+        node.classList.remove("is-hidden-build");
+      }
+      node = node.parentElement;
+    }
+    tasks.forEach((task) => {
+      if (task.built || task.busy) return;
+      if (searchForm.contains(task.el)) {
+        task.el.classList.remove("is-hidden-build");
+        if (task.kind === "type" && task.chars) {
+          task.chars.forEach((character) => character.classList.add("on"));
+        }
+        markBuilt(task);
+      }
+    });
+    if (typeof updateProgress === "function") updateProgress();
+  }
+
   function syncSearchGhost() {
     if (!searchBar || !searchInput) return;
     searchBar.classList.toggle("has-value", searchInput.value.length > 0);
@@ -158,11 +182,13 @@
   if (searchInput) {
     searchInput.addEventListener("input", syncSearchGhost);
     searchInput.addEventListener("change", syncSearchGhost);
+    searchInput.addEventListener("focus", finishSearchArea);
     syncSearchGhost();
   }
 
   function focusSearch(seed) {
     if (!searchInput) return;
+    finishSearchArea();
     searchInput.focus();
     if (typeof seed === "string" && seed) {
       searchInput.value = seed;
@@ -272,9 +298,19 @@
     if (task.kind === "type") {
       task.chars = splitChars(task.el);
       task.el.dataset.split = "1";
-    } else {
-      task.el.classList.add("is-hidden-build");
     }
+    // Nothing is pre-printed: a task is invisible until its box has been drawn,
+    // whether it is a block, a rule or a line of text.
+    task.el.classList.add("is-hidden-build");
+    task.hasChildTask = false;
+  });
+
+  // A box that holds other work stays drawn when scrolling back up: only leaves
+  // come apart again, so the page is never less than its boxes.
+  tasks.forEach((task) => {
+    tasks.forEach((other) => {
+      if (other !== task && task.el.contains(other.el)) task.hasChildTask = true;
+    });
   });
 
   const hud = $("#build-hud");
@@ -1059,9 +1095,8 @@
   function revealTask(task) {
     if (task.kind === "type" && task.chars) {
       task.chars.forEach((character) => character.classList.add("on"));
-    } else {
-      task.el.classList.remove("is-hidden-build");
     }
+    task.el.classList.remove("is-hidden-build");
   }
 
   /* ── build / unbuild ─────────────────────────────────────────── */
@@ -1107,6 +1142,8 @@
       }
 
       if (task.kind === "type" && task.chars && task.chars.length) {
+        // the box is drawn, so the thing being written appears under the pen
+        task.el.classList.remove("is-hidden-build");
         await typeTask(task, agent);
         await wait(120 / currentPace());
         fadeFrame(frame);
@@ -1153,6 +1190,8 @@
           task.chars[i].classList.remove("on");
           await wait(jitter(10, 22) / currentPace());
         }
+        task.el.classList.add("is-hidden-build");
+        await wait(120 / currentPace());
       } else {
         task.el.classList.add("is-hidden-build");
         await wait(120 / currentPace());
@@ -1201,10 +1240,11 @@
     const free = agents.filter((agent) => !agent.busy && !agent.leaving);
     let waiting = 0;
 
+    // The whole page gets built, not just the part in the window: once the
+    // visible work is taken, the agents carry on down past the fold so a reload
+    // always ends with a finished page.
     for (let i = 0; i < tasks.length; i += 1) {
       const task = tasks[i];
-      const top = task.el.getBoundingClientRect().top;
-      if (top > window.innerHeight) break;
       if (task.built || task.busy) continue;
 
       const agent = free.shift();
@@ -1237,6 +1277,7 @@
       const rect = task.el.getBoundingClientRect();
       if (rect.top > window.innerHeight + 220) continue;
       if (!task.built) continue;
+      if (task.hasChildTask) continue;
       if (rect.top > window.innerHeight * 0.55) {
         const agent = agents.find((candidate) => !candidate.busy);
         if (agent) {
@@ -1579,7 +1620,8 @@
         "px) rotateX(" +
         tilt.toFixed(2) +
         "deg)";
-      el.style.opacity = fade.toFixed(3);
+      // a plane that has not been drawn yet stays hidden, whatever the camera says
+      el.style.opacity = el.classList.contains("is-hidden-build") ? "" : fade.toFixed(3);
       el.style.filter = soft > 0.15 ? "blur(" + soft.toFixed(2) + "px)" : "";
       el.style.zIndex = String(10 + Math.round(z / 34));
     });

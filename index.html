@@ -36,7 +36,7 @@
   <div class="progress-rail" aria-hidden="true"><span id="progress-fill"></span></div>
 
   <div class="shell">
-    <header class="topbar">
+    <header class="topbar" data-build="panel">
       <a class="wordmark" href="#top" aria-label="Kokonut, back to top">
         <span class="wordmark-star" aria-hidden="true">✳</span>Kokonut
       </a>
@@ -58,7 +58,7 @@
 
     <main id="top">
       <!-- ───────────────────────────── hero ───────────────────────────── -->
-      <section class="hero">
+      <section class="hero" data-build="panel">
         <p class="eyebrow" data-build="reveal">
           <span class="eyebrow-rule" aria-hidden="true"></span><span class="eyebrow-text">Home base — <span id="greeting">Good evening.</span></span>
         </p>
@@ -75,7 +75,7 @@
             </div>
           </div>
 
-          <div class="search-bar" id="search-bar">
+          <div class="search-bar" id="search-bar" data-build="panel">
             <span class="search-ghost" data-build="type" aria-hidden="true">Type anything, or press /</span>
             <input
               class="search-input"
@@ -91,7 +91,7 @@
             </button>
           </div>
 
-          <div class="search-foot">
+          <div class="search-foot" data-build="reveal">
             <span><kbd>/</kbd> or just start typing</span>
             <span><kbd>1</kbd>–<kbd>6</kbd> open a place</span>
             <span><kbd>esc</kbd> clear</span>
@@ -100,60 +100,60 @@
         </form>
 
         <!-- the six places, one key each -->
-        <nav class="pins" aria-label="Quick launch">
+        <nav class="pins" aria-label="Quick launch" data-build="panel">
           <a class="pin" href="https://github.com" data-build="type" data-pin="1">
-            <span class="pin-top" data-static>
+            <span class="pin-top">
               <span class="pin-num">01</span>
               <span class="pin-key" aria-hidden="true">1</span>
             </span>
             <span class="pin-name">GitHub</span>
-            <span class="pin-desc" data-static>Code, issues, reviews</span>
+            <span class="pin-desc">Code, issues, reviews</span>
           </a>
           <a class="pin" href="https://youtube.com" data-build="type" data-pin="2">
-            <span class="pin-top" data-static>
+            <span class="pin-top">
               <span class="pin-num">02</span>
               <span class="pin-key" aria-hidden="true">2</span>
             </span>
             <span class="pin-name">YouTube</span>
-            <span class="pin-desc" data-static>Talks and long watches</span>
+            <span class="pin-desc">Talks and long watches</span>
           </a>
           <a class="pin" href="https://figma.com" data-build="type" data-pin="3">
-            <span class="pin-top" data-static>
+            <span class="pin-top">
               <span class="pin-num">03</span>
               <span class="pin-key" aria-hidden="true">3</span>
             </span>
             <span class="pin-name">Figma</span>
-            <span class="pin-desc" data-static>Files, frames, prototypes</span>
+            <span class="pin-desc">Files, frames, prototypes</span>
           </a>
           <a class="pin" href="https://mail.google.com" data-build="type" data-pin="4">
-            <span class="pin-top" data-static>
+            <span class="pin-top">
               <span class="pin-num">04</span>
               <span class="pin-key" aria-hidden="true">4</span>
             </span>
             <span class="pin-name">Gmail</span>
-            <span class="pin-desc" data-static>Inbox, ideally empty</span>
+            <span class="pin-desc">Inbox, ideally empty</span>
           </a>
           <a class="pin" href="https://notion.so" data-build="type" data-pin="5">
-            <span class="pin-top" data-static>
+            <span class="pin-top">
               <span class="pin-num">05</span>
               <span class="pin-key" aria-hidden="true">5</span>
             </span>
             <span class="pin-name">Notion</span>
-            <span class="pin-desc" data-static>Notes and reading list</span>
+            <span class="pin-desc">Notes and reading list</span>
           </a>
           <a class="pin" href="https://x.com" data-build="type" data-pin="6">
-            <span class="pin-top" data-static>
+            <span class="pin-top">
               <span class="pin-num">06</span>
               <span class="pin-key" aria-hidden="true">6</span>
             </span>
             <span class="pin-name">X</span>
-            <span class="pin-desc" data-static>Short posts, loud opinions</span>
+            <span class="pin-desc">Short posts, loud opinions</span>
           </a>
         </nav>
       </section>
 
       <!-- ───────────────────────────── workshop ───────────────────────── -->
-      <section class="section" id="index">
+      <section class="section" id="index" data-build="panel">
         <div class="section-head" data-build="type">
           <h2 class="section-label"><span class="section-label-text">Scratch</span></h2>
           <span class="section-note">Stays in this browser, nothing to sign into</span>

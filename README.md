@@ -1,9 +1,8 @@
 # Kokonut — Home base
 
 A quiet personal start page: search, six places, and a note that stays in your
-browser. The copy is typed in, character by character, by three cursor agents
-the first time it enters the viewport — then taken apart again if you scroll
-back up.
+browser. Reload it and the whole page is built in front of you — drawn, typed and
+inked by three cursor agents — then taken apart again if you scroll back up.
 
 ## Run it
 
@@ -17,7 +16,7 @@ python3 -m http.server 8000
 
 | File | What it does |
 | --- | --- |
-| `index.html` | The page: search, six places, scratch note, colophon. Elements marked `data-build="type"` get typed, `"reveal"` gets framed, `"panel"` gets framed as a block; anything inside `data-static` is printed immediately. |
+| `index.html` | The page: search, six places, scratch note, colophon. Every visible element carries `data-build="type"` (written), `"reveal"` (framed and inked) or `"panel"` (framed as a block) — nothing is printed ahead of the animation. |
 | `styles.css` | Paper & ink editorial system: warm paper, oversized serif, hairline rules, film grain, midnight theme, and the depth field the page scrolls through. |
 | `script.js` | The construction engine (cursor agents, measurement frames, typed text, scroll-linked deconstruction), plus the keyboard model, search, pins and scratch note. |
 
@@ -26,8 +25,8 @@ python3 -m http.server 8000
 One screen holds the things you actually open a tab to do:
 
 - **Search** — the hero. Four engines (Google, DuckDuckGo, GitHub, YouTube); your
-  pick is remembered. The field is live from the first frame, before anything
-  has finished being drawn.
+  pick is remembered. The field is live from the first frame, even before the
+  agents have drawn it: type anywhere and it is there, cursor in place.
 - **Six places** — one bordered grid, one key each: press `1`–`6` to go, or
   click. They navigate in place, the way a speed dial should; `⌘`/`ctrl`-click
   still opens a new tab.
@@ -50,19 +49,29 @@ One screen holds the things you actually open a tab to do:
 
 ## The build
 
-The content starts as a blank sheet: the hero line and the six place names are
-split per character and sit at zero until an agent has framed them and written
-them. The chrome — wordmark, clock, theme toggle, the shortcut hints, each pin's
-number and description — is printed immediately, so the page is usable at 0 ms
-and only the things worth watching are drawn.
+A reload is a blank sheet. Nothing is printed ahead of the animation: the page
+starts empty, and every visible thing — the wordmark, the clock, the theme
+toggle, the search field and its label, the engine pills, the shortcut keys, all
+six places with their numbers and captions, the scratch note, the colophon and
+the footer — is drawn, typed or inked by the agents as they go.
 
+- Every element is a task. `data-build="type"` is written character by
+  character, `"reveal"` is framed and inked in, `"panel"` is framed as a block
+  (the topbar, the hero, the place grid, the note). Tasks stay hidden until
+  their frame closes, so the page is never text typed over pre-printed
+  furniture — there is no furniture to begin with.
 - Agents fly in from off-screen, frame the element with an SVG stroke, then
-  either type its text character by character (with a live caret) or ink it in.
-- Tasks unlock top-down as they touch the viewport, three at a time.
+  either type its text (with a live caret) or ink it in. Three at a time, in
+  reading order.
+- The queue runs past the fold too, so a reload always ends with a finished
+  page rather than half-drawn chrome waiting for a scroll.
 - Scrolling **up** re-arms the agents: work just below the fold is framed and
   erased again, so the page is never more finished than what you can see.
 - A jump down the page speeds up the backlog automatically, then settles back to
   a walking pace once the reader is caught up.
+- The build never stands between you and the field: typing anywhere lands in the
+  search, and touching it finishes that part of the build on the spot. `alt`+`s`
+  prints the whole page at once; `alt`+`r` tears it down and starts over.
 - When everything is built the cursors fade out and the progress line hides.
 
 ### Cursors that do the work
@@ -102,10 +111,10 @@ get wrong.
 - **Nothing blocks the first action.** New-tab dashboards get criticised for
   exactly this — extensions where focus lands on the wrong thing, pages that
   take a beat to become usable. The build animation here is the identity, but it
-  never owns the search: the input is live at 0 ms, typing anywhere lands in it,
-  `1`–`6` work while the page is still half-drawn, and the chrome and the
-  speed-dial labels are printed instantly. Only the hero line and the six names
-  are typed, and the first screen builds at 1.75× pace before settling.
+  never owns the search: the input is live from the first frame, typing anywhere
+  lands in it, `1`–`6` work while the page is still half-drawn, and touching the
+  field finishes that part of the build immediately. Everything you can see is
+  built — chrome included — but nothing you want is ever behind the animation.
 - **One clear thing per screen.** iGoogle died of widget bloat, and today's
   dashboard extensions get the same note in reviews ("dense grid you configure
   before it looks like anything", "make turning off everything easier"). So
