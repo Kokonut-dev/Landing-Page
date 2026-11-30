@@ -6,7 +6,7 @@
   <title>Kokonut — Home base</title>
   <meta
     name="description"
-    content="A quiet personal start page, measured, boxed and typed live by three cursors."
+    content="A quiet personal start page for the six tabs I open every day."
   />
   <meta name="theme-color" content="#f1ece3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -43,7 +43,6 @@
 
       <nav class="topbar-nav" aria-label="Sections">
         <a class="nav-link" href="#index" data-build="reveal">Index</a>
-        <a class="nav-link" href="#swarm" data-build="reveal">Swarm</a>
         <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" data-build="reveal">
           <span id="theme-label">Midnight</span>
         </button>
@@ -78,8 +77,8 @@
               <span class="fact-value">Amsterdam, NL</span>
             </div>
             <div class="fact">
-              <span class="fact-label">Desk</span>
-              <span class="fact-value">Three cursors, one keyboard</span>
+              <span class="fact-label">Date</span>
+              <span class="fact-value" id="hero-date">—</span>
             </div>
           </div>
         </div>
@@ -123,42 +122,42 @@
       <!-- ───────────────────────────── index ──────────────────────────── -->
       <section class="section" id="index">
         <div class="section-head" data-build="reveal">
-          <h2 class="section-label">01 — Quick launch</h2>
+          <h2 class="section-label">Quick launch</h2>
           <span class="section-note">Six places, pinned by hand</span>
         </div>
 
         <div class="entry-list">
-          <a class="entry" href="https://github.com" target="_blank" rel="noopener noreferrer" data-build="row">
+          <a class="entry" href="https://github.com" target="_blank" rel="noopener noreferrer" data-build="type">
             <span class="entry-num">01</span>
             <span class="entry-name">GitHub</span>
             <span class="entry-desc">Code, issues, reviews</span>
             <span class="entry-arrow" aria-hidden="true">↗</span>
           </a>
-          <a class="entry" href="https://youtube.com" target="_blank" rel="noopener noreferrer" data-build="row">
+          <a class="entry" href="https://youtube.com" target="_blank" rel="noopener noreferrer" data-build="type">
             <span class="entry-num">02</span>
             <span class="entry-name">YouTube</span>
             <span class="entry-desc">Talks and long watches</span>
             <span class="entry-arrow" aria-hidden="true">↗</span>
           </a>
-          <a class="entry" href="https://figma.com" target="_blank" rel="noopener noreferrer" data-build="row">
+          <a class="entry" href="https://figma.com" target="_blank" rel="noopener noreferrer" data-build="type">
             <span class="entry-num">03</span>
             <span class="entry-name">Figma</span>
             <span class="entry-desc">Files, frames, prototypes</span>
             <span class="entry-arrow" aria-hidden="true">↗</span>
           </a>
-          <a class="entry" href="https://mail.google.com" target="_blank" rel="noopener noreferrer" data-build="row">
+          <a class="entry" href="https://mail.google.com" target="_blank" rel="noopener noreferrer" data-build="type">
             <span class="entry-num">04</span>
             <span class="entry-name">Gmail</span>
             <span class="entry-desc">Inbox, ideally empty</span>
             <span class="entry-arrow" aria-hidden="true">↗</span>
           </a>
-          <a class="entry" href="https://notion.so" target="_blank" rel="noopener noreferrer" data-build="row">
+          <a class="entry" href="https://notion.so" target="_blank" rel="noopener noreferrer" data-build="type">
             <span class="entry-num">05</span>
             <span class="entry-name">Notion</span>
             <span class="entry-desc">Notes and reading list</span>
             <span class="entry-arrow" aria-hidden="true">↗</span>
           </a>
-          <a class="entry" href="https://x.com" target="_blank" rel="noopener noreferrer" data-build="row">
+          <a class="entry" href="https://x.com" target="_blank" rel="noopener noreferrer" data-build="type">
             <span class="entry-num">06</span>
             <span class="entry-name">X</span>
             <span class="entry-desc">Short posts, loud opinions</span>
@@ -167,103 +166,12 @@
         </div>
       </section>
 
-      <!-- ───────────────────────────── swarm ──────────────────────────── -->
-      <section class="section section-swarm" id="swarm">
-        <div class="section-head" data-build="reveal">
-          <h2 class="section-label">02 — The build</h2>
-          <span class="section-note">Nothing here is pre-rendered</span>
-        </div>
-
-        <div class="swarm-grid">
-          <div class="swarm-lead">
-            <h3 class="swarm-title" data-build="type">
-              Drawn by cursors,<br /><em>never painted ahead.</em>
-            </h3>
-            <p class="swarm-caption" data-build="reveal">
-              <span class="caption-mark" aria-hidden="true">✳</span>
-              Fig. 01 — three cursors, thirty moves, one page.
-            </p>
-          </div>
-
-          <div class="swarm-copy">
-            <p data-build="type">
-              Every rule, row and wordmark on this page is measured, boxed and typed
-              by three cursors the moment it enters the viewport. The page you are
-              reading did not exist a second ago — and if you scroll back up, the
-              agents take it apart again.
-            </p>
-            <ul class="swarm-list" data-build="reveal">
-              <li><span>Real DOM</span> — the cursors draw into the page itself, no screenshots.</li>
-              <li><span>Three agents</span> — layout measures, type writes, ink finishes.</li>
-              <li><span>No libraries</span> — plain JavaScript, no build step, no images.</li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="agents">
-          <article class="agent-card" style="--agent: #e04e2a" data-build="row">
-            <span class="agent-dot" aria-hidden="true"></span>
-            <h4 class="agent-name">layout</h4>
-            <p class="agent-role">Measures, boxes, aligns</p>
-            <span class="agent-task">42 frames drawn</span>
-          </article>
-          <article class="agent-card" style="--agent: #1f6f5c" data-build="row">
-            <span class="agent-dot" aria-hidden="true"></span>
-            <h4 class="agent-name">type</h4>
-            <p class="agent-role">Writes every word</p>
-            <span class="agent-task">1,840 characters set</span>
-          </article>
-          <article class="agent-card" style="--agent: #1b1914" data-build="row">
-            <span class="agent-dot" aria-hidden="true"></span>
-            <h4 class="agent-name">ink</h4>
-            <p class="agent-role">Fills, checks, finishes</p>
-            <span class="agent-task">Six rows inked</span>
-          </article>
-        </div>
-
-        <div class="console" data-build="panel">
-          <div class="console-left">
-            <button class="btn-primary" id="replay-btn" type="button">
-              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-                <path d="M4 9a8 8 0 1 1-1 5M4 3v6h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              Rebuild the page
-            </button>
-            <button class="btn-ghost" id="skip-btn" type="button">Skip to finished</button>
-          </div>
-
-          <div class="console-right">
-            <span class="console-label">Speed</span>
-            <div class="seg" role="group" aria-label="Build speed">
-              <button class="seg-btn" type="button" data-speed="0.6">0.6×</button>
-              <button class="seg-btn is-active" type="button" data-speed="1">1×</button>
-              <button class="seg-btn" type="button" data-speed="1.8">1.8×</button>
-            </div>
-            <span class="console-note" id="console-note">0 / 0 moves</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- ───────────────────────────── marquee ────────────────────────── -->
-      <div class="marquee" data-build="reveal" aria-hidden="true">
-        <div class="marquee-track">
-          <span>
-            Cursor by cursor <i>✳</i> Typed, not templated <i>✳</i> Amsterdam <i>✳</i>
-            Measured twice, drawn once <i>✳</i> Scroll up to unbuild <i>✳</i>
-          </span>
-          <span>
-            Cursor by cursor <i>✳</i> Typed, not templated <i>✳</i> Amsterdam <i>✳</i>
-            Measured twice, drawn once <i>✳</i> Scroll up to unbuild <i>✳</i>
-          </span>
-        </div>
-      </div>
-
       <!-- ───────────────────────────── footer ─────────────────────────── -->
       <footer class="footer">
         <div class="footer-top">
           <p class="footer-word" data-build="type">Kokonut</p>
           <div class="footer-aside" data-build="reveal">
-            <p>Three cursors,<br />one keyboard.</p>
+            <p>A start page for<br />the first tab of the day.</p>
             <a class="footer-link" href="https://github.com/Kokonut-dev" target="_blank" rel="noopener noreferrer">
               github.com/Kokonut-dev ↗
             </a>
@@ -277,11 +185,11 @@
           </div>
           <div class="foot-item">
             <span class="foot-label">Built with</span>
-            <span>Vanilla JS · zero images</span>
+            <span>Vanilla JS · no build step</span>
           </div>
           <div class="foot-item">
-            <span class="foot-label">Encore</span>
-            <button class="footer-replay" id="footer-replay" type="button">Watch it build again</button>
+            <span class="foot-label">Rebuild</span>
+            <button class="footer-replay" id="footer-replay" type="button">Run it again <kbd>r</kbd></button>
           </div>
         </div>
       </footer>
