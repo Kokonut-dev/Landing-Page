@@ -76,6 +76,7 @@
 
   const clockEl = $("#clock");
   const heroTime = $("#hero-time");
+  const heroDate = $("#hero-date");
   const footerTime = $("#footer-time");
   const greetingEl = $("#greeting");
 
@@ -94,6 +95,7 @@
 
     if (clockEl) clockEl.textContent = time;
     if (heroTime) heroTime.textContent = time;
+    if (heroDate) heroDate.textContent = date.replace(",", "");
     if (footerTime) footerTime.textContent = time + " · " + date;
 
     // Only touch the greeting before its characters are split.
@@ -216,7 +218,6 @@
   const hudFill = $("#hud-fill");
   const hudPercent = $("#hud-percent");
   const progressFill = $("#progress-fill");
-  const consoleNote = $("#console-note");
 
   function builtCount() {
     let count = 0;
@@ -252,7 +253,6 @@
     if (hudFill) hudFill.style.transform = "scaleX(" + ratio + ")";
     if (progressFill) progressFill.style.transform = "scaleX(" + ratio + ")";
     if (hudPercent) hudPercent.textContent = percent + "%";
-    if (consoleNote) consoleNote.textContent = count + " / " + tasks.length + " moves";
     root.classList.toggle("is-complete", percent === 100);
     if (hud && percent < 100) hud.classList.remove("is-hidden");
   }
@@ -783,6 +783,10 @@
     const chars = task.chars;
     if (!chars || !chars.length) return;
 
+    // Display lines are struck slowly, one key at a time; paragraphs settle into
+    // a quicker rhythm. Both get jitter, so nothing lands on a metronome.
+    const keystroke = chars.length > 90 ? 26 : chars.length > 42 ? 33 : chars.length > 16 ? 48 : 72;
+
     const typoChance = chars.length > 40 ? 0.72 : chars.length > 12 ? 0.48 : 0.16;
     let typoAt = -1;
     if (Math.random() < typoChance) {
@@ -816,6 +820,7 @@
         await wait(100 / currentPace());
       }
 
+      // The caret and the cursor follow the hand every other keystroke…
       if (i % 2 === 0) {
         const rect = character.getBoundingClientRect();
         agent.placeCaret(rect);
@@ -823,12 +828,13 @@
           agent.x = rect.right + 6;
           agent.y = rect.top + rect.height * 0.55;
         }
-
-        let beat = (13 / currentPace()) * jitter(0.55, 1.35);
-        if (Math.random() < 0.07) beat += jitter(50, 150);
-        if (i > 0 && i % 27 === 0) beat += jitter(120, 300);
-        await wait(beat);
       }
+
+      // …but every single character gets its own uneven beat.
+      let beat = (keystroke / currentPace()) * jitter(0.6, 1.55);
+      if (Math.random() < 0.05) beat += jitter(70, 190); // a thought
+      if (i > 0 && i % 24 === 0) beat += jitter(150, 330); // re-reading the line
+      await wait(beat);
     }
 
     if (state.skipped) chars.forEach((character) => character.classList.add("on"));
@@ -884,8 +890,8 @@
         return;
       }
 
-      const frame = drawFrame(rect, agent.color, 430);
-      await wait(420 / currentPace());
+      const frame = drawFrame(rect, agent.color, 400);
+      await wait(310 / currentPace());
       markCorners(rect, agent.color);
 
       if (state.skipped) {
@@ -900,7 +906,7 @@
         await typeTask(task, agent);
       } else {
         task.el.classList.remove("is-hidden-build");
-        await wait(280 / currentPace());
+        await wait(190 / currentPace());
         fadeFrame(frame);
       }
       markBuilt(task);
@@ -1165,16 +1171,6 @@
       state.started = true;
     });
   }
-
-  const speedButtons = $$(".seg-btn");
-  speedButtons.forEach((button) => {
-    button.classList.toggle("is-active", Number(button.dataset.speed) === state.speed);
-    button.addEventListener("click", () => {
-      state.speed = Number(button.dataset.speed) || 1;
-      store.set("kokonut-speed", String(state.speed));
-      speedButtons.forEach((item) => item.classList.toggle("is-active", item === button));
-    });
-  });
 
   if (themeBtn) {
     themeBtn.addEventListener("click", () => {
