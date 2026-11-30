@@ -1416,6 +1416,144 @@
     { passive: true }
   );
 
+  /* ── depth: the page sits on planes, the scroll is the camera ── */
+
+  const DEPTH = 1500;
+  const planes = $$(".hero, .section, .footer");
+  const washA = $(".wash-a");
+  const washB = $(".wash-b");
+  let planeBoxes = [];
+  let depthFrame = 0;
+  let lastDepthY = window.scrollY;
+  let flyVel = 0;
+
+  planes.forEach((el) => el.classList.add("plane"));
+
+  function measurePlanes() {
+    planes.forEach((el) => {
+      el.style.transform = "";
+      el.style.opacity = "";
+      el.style.filter = "";
+      el.style.zIndex = "";
+    });
+    planeBoxes = planes.map((el) => {
+      const rect = el.getBoundingClientRect();
+      return { top: rect.top + window.scrollY, height: rect.height };
+    });
+  }
+
+  function paintDepth(velocity) {
+    if (reduceMotion) return;
+    const vh = window.innerHeight;
+    const y = window.scrollY;
+    const strength = clamp(window.innerWidth / 1440, 0.62, 1);
+    // while the wheel is moving the whole stack surges at the camera, then settles
+    const surge = clamp(velocity * 1.5, -95, 95) * strength;
+
+    planes.forEach((el, index) => {
+      const box = planeBoxes[index];
+      if (!box || box.height < 1) return;
+
+      const centre = box.top + box.height / 2 - y;
+      // +1 = already leaving past the top, 0 = dead centre, -1 = still under the fold
+      const d = clamp((vh / 2 - centre) / (vh / 2 + box.height / 2), -1.7, 1.7);
+      // flatten the middle band: a panel you are reading stays square
+      const eased = Math.sign(d) * Math.pow(Math.min(1, Math.abs(d)), 1.7);
+
+      const z = (eased < 0 ? eased * 330 : eased * 210) * strength + surge;
+      // vanishing point stays on the middle of the screen, not on each panel
+      const slide = (z / DEPTH) * (centre - vh / 2) * 0.4;
+      // panels sit on a drum that rolls upward, so the near edge always faces you
+      const tilt = -eased * 5 * strength;
+      // the panel you leave burns off as it goes, so it never sits on the next one
+      const fade = eased > 0 ? clamp(1 - Math.max(0, eased - 0.24) * 2.4, 0.04, 1) : 1;
+      // depth of field: only the panel you are reading is in focus
+      const soft =
+        Math.min(2.2, Math.abs(velocity) * 0.05) * Math.min(1, Math.abs(eased) * 1.4);
+
+      el.style.transform =
+        "perspective(" + DEPTH + "px) translate3d(0," +
+        slide.toFixed(1) +
+        "px," +
+        z.toFixed(1) +
+        "px) rotateX(" +
+        tilt.toFixed(2) +
+        "deg)";
+      el.style.opacity = fade.toFixed(3);
+      el.style.filter = soft > 0.15 ? "blur(" + soft.toFixed(2) + "px)" : "";
+      el.style.zIndex = String(10 + Math.round(z / 34));
+    });
+
+    // the haze behind the paper drifts slower than the page — the parallax floor
+    if (washA) {
+      washA.style.transform =
+        "translate3d(0," +
+        (clamp(-y * 0.035, -120, 120) + clamp(velocity * -0.5, -60, 60)).toFixed(1) +
+        "px,0) scale(" +
+        (1 + Math.min(0.14, Math.abs(velocity) * 0.0012)).toFixed(3) +
+        ")";
+    }
+    if (washB) {
+      washB.style.transform =
+        "translate3d(0," +
+        (clamp(-y * 0.07, -190, 190) + clamp(velocity * 0.4, -50, 50)).toFixed(1) +
+        "px,0) scale(" +
+        (1 + Math.min(0.1, Math.abs(velocity) * 0.0008)).toFixed(3) +
+        ")";
+    }
+  }
+
+  function depthLoop() {
+    depthFrame = 0;
+    const y = window.scrollY;
+    const dy = clamp(y - lastDepthY, -220, 220);
+    lastDepthY = y;
+    flyVel = flyVel * 0.78 + dy * 0.22;
+
+    paintDepth(flyVel);
+
+    if (Math.abs(flyVel) > 0.4 || Math.abs(dy) > 0.4) {
+      depthFrame = window.requestAnimationFrame(depthLoop);
+    } else {
+      flyVel = 0;
+      paintDepth(0);
+      root.classList.remove("is-flying");
+    }
+  }
+
+  function kickDepth() {
+    if (reduceMotion || depthFrame) return;
+    root.classList.add("is-flying");
+    depthFrame = window.requestAnimationFrame(depthLoop);
+  }
+
+  measurePlanes();
+
+  if (reduceMotion) {
+    planes.forEach((el) => {
+      el.style.transform = "";
+      el.style.opacity = "";
+      el.style.filter = "";
+    });
+  } else {
+    paintDepth(0);
+    window.addEventListener("scroll", kickDepth, { passive: true });
+    window.addEventListener(
+      "resize",
+      () => {
+        measurePlanes();
+        kickDepth();
+      },
+      { passive: true }
+    );
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        measurePlanes();
+        paintDepth(0);
+      });
+    }
+  }
+
   /* ── go ──────────────────────────────────────────────────────── */
 
   window.requestAnimationFrame(tick);

@@ -105,11 +105,93 @@ svg {
   opacity: 0.16;
 }
 
+
+/* ── depth field ────────────────────────────────────────────── */
+
+.depth-field {
+  position: fixed;
+  inset: -24% 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.depth-field::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease);
+  background: radial-gradient(120% 88% at 50% 48%, transparent 40%, rgba(22, 21, 15, 0.15) 100%);
+}
+
+.is-flying .depth-field::after {
+  opacity: 1;
+}
+
+[data-theme="midnight"] .depth-field::after {
+  background: radial-gradient(120% 88% at 50% 48%, transparent 42%, rgba(0, 0, 0, 0.52) 100%);
+}
+
+.depth-wash {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.wash-a {
+  width: 78vw;
+  height: 78vw;
+  left: -22vw;
+  top: -6vh;
+  background: radial-gradient(circle at 50% 50%, rgba(224, 78, 42, 0.13), rgba(224, 78, 42, 0) 62%);
+}
+
+.wash-b {
+  width: 70vw;
+  height: 70vw;
+  right: -20vw;
+  bottom: -8vh;
+  background: radial-gradient(circle at 50% 50%, rgba(31, 111, 92, 0.11), rgba(31, 111, 92, 0) 62%);
+}
+
+[data-theme="midnight"] .wash-a {
+  background: radial-gradient(circle at 50% 50%, rgba(255, 107, 61, 0.14), rgba(255, 107, 61, 0) 62%);
+}
+
+[data-theme="midnight"] .wash-b {
+  background: radial-gradient(circle at 50% 50%, rgba(143, 224, 192, 0.09), rgba(143, 224, 192, 0) 62%);
+}
+
+/* planes: sections that tilt and travel in depth as you scroll */
+.plane {
+  position: relative;
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+}
+
+.is-flying .plane {
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plane {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .depth-wash {
+    display: none;
+  }
+}
+
 /* ── shell & topbar ─────────────────────────────────────────── */
 
 .shell {
   position: relative;
   z-index: 2;
+  /* planes grow past the viewport while they fly; keep that off the scrollbar */
+  overflow-x: clip;
   max-width: 1600px;
   margin: 0 auto;
   padding: 0 var(--edge);
