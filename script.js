@@ -1940,6 +1940,16 @@
     steps.push({
       at: 13150,
       run: () => {
+        // a hand-over that never quite landed is finished here, off the paper
+        if (stolen) {
+          const n = notch();
+          stick.x = stick.tx = n.x;
+          stick.y = stick.ty = n.y;
+          stick.vx = stick.vy = 0;
+          stick.a = stick.at = Math.PI / 2;
+          stick.av = 0;
+          setStolen(false);
+        }
         carrier = null;
         delivering = false;
         dropped = false;
