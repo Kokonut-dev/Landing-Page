@@ -20,6 +20,8 @@
 
   let pace = 1;
   let paceAt = 0;
+  // The first screen is the page: build it briskly, then settle into the walk.
+  let boost = 1.75;
 
   const store = {
     get(key, fallback) {
@@ -75,9 +77,7 @@
   });
 
   const clockEl = $("#clock");
-  const heroTime = $("#hero-time");
-  const heroDate = $("#hero-date");
-  const footerTime = $("#footer-time");
+  const topDate = $("#top-date");
   const greetingEl = $("#greeting");
 
   function greetingFor(hour) {
@@ -94,9 +94,7 @@
     const hour = Number(hourFmt.format(now));
 
     if (clockEl) clockEl.textContent = time;
-    if (heroTime) heroTime.textContent = time;
-    if (heroDate) heroDate.textContent = date.replace(",", "");
-    if (footerTime) footerTime.textContent = time + " · " + date;
+    if (topDate) topDate.textContent = date.replace(",", "");
 
     // Only touch the greeting before its characters are split.
     if (greetingEl && !greetingEl.dataset.split) {
@@ -148,6 +146,31 @@
     });
   });
 
+  const searchBar = $("#search-bar");
+
+  function syncSearchGhost() {
+    if (!searchBar || !searchInput) return;
+    searchBar.classList.toggle("has-value", searchInput.value.length > 0);
+  }
+
+  // The placeholder is typed by a cursor, so it lives in the DOM. The input
+  // underneath is live from the first frame — nothing waits for the build.
+  if (searchInput) {
+    searchInput.addEventListener("input", syncSearchGhost);
+    searchInput.addEventListener("change", syncSearchGhost);
+    syncSearchGhost();
+  }
+
+  function focusSearch(seed) {
+    if (!searchInput) return;
+    searchInput.focus();
+    if (typeof seed === "string" && seed) {
+      searchInput.value = seed;
+      searchInput.setSelectionRange(seed.length, seed.length);
+      syncSearchGhost();
+    }
+  }
+
   if (searchForm && searchInput) {
     searchForm.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -157,6 +180,45 @@
         return;
       }
       window.location.href = (ENGINES[engine] || ENGINES.google) + encodeURIComponent(query);
+    });
+  }
+
+  /* ── the six places ──────────────────────────────────────────── */
+
+  const pins = $$(".pin");
+
+  function openPin(number) {
+    const pin = pins[number - 1];
+    if (pin) window.location.assign(pin.href);
+  }
+
+  /* ── scratch: the one thing on the page that is yours ────────── */
+
+  const scratch = $("#scratch");
+  const scratchStatus = $("#scratch-status");
+  let scratchSave = 0;
+  let scratchFlash = 0;
+
+  function sizeScratch() {
+    if (!scratch) return;
+    scratch.style.height = "auto";
+    scratch.style.height = Math.max(62, scratch.scrollHeight) + "px";
+  }
+
+  if (scratch) {
+    scratch.value = store.get("kokonut-scratch", "");
+    sizeScratch();
+    scratch.addEventListener("input", () => {
+      sizeScratch();
+      window.clearTimeout(scratchSave);
+      scratchSave = window.setTimeout(() => {
+        store.set("kokonut-scratch", scratch.value);
+        if (!scratchStatus) return;
+        scratchStatus.textContent = "saved";
+        scratchStatus.classList.add("is-on");
+        window.clearTimeout(scratchFlash);
+        scratchFlash = window.setTimeout(() => scratchStatus.classList.remove("is-on"), 1500);
+      }, 320);
     });
   }
 
@@ -175,6 +237,8 @@
     textNodes.forEach((textNode) => {
       const value = textNode.nodeValue;
       if (!value) return;
+      // keycaps and shortcut hints are furniture, not copy: leave them whole
+      if (textNode.parentElement && textNode.parentElement.closest("[data-static]")) return;
       const frag = document.createDocumentFragment();
       Array.from(value).forEach((character) => {
         if (/\s/.test(character)) {
@@ -242,10 +306,11 @@
       }
       pace = overdue > 2 ? Math.min(3, 1 + (overdue - 2) * 0.25) : 1;
     }
-    return pace * (state.speed || 1);
+    return pace * boost * (state.speed || 1);
   }
 
   function updateProgress() {
+    if (typeof relaxPace === "function") relaxPace();
     const count = builtCount();
     const ratio = tasks.length ? count / tasks.length : 0;
     const percent = Math.round(ratio * 100);
@@ -257,7 +322,19 @@
     if (hud && percent < 100) hud.classList.remove("is-hidden");
   }
 
+  const firstScreen = tasks.filter(
+    (task) => task.el.getBoundingClientRect().top < window.innerHeight
+  );
+  let firstScreenDone = false;
+
   updateProgress();
+
+  function relaxPace() {
+    if (firstScreenDone) return;
+    if (!firstScreen.every((task) => task.built)) return;
+    firstScreenDone = true;
+    boost = 1;
+  }
 
   /* ── agents ──────────────────────────────────────────────────── */
 
@@ -1370,29 +1447,52 @@
   /* ── keyboard ────────────────────────────────────────────────── */
 
   document.addEventListener("keydown", (event) => {
-    const tag = (event.target && event.target.tagName) || "";
-    const typing = tag === "INPUT" || tag === "TEXTAREA" || (event.target && event.target.isContentEditable);
+    const target = event.target;
+    const tag = (target && target.tagName) || "";
+    const typing =
+      tag === "INPUT" || tag === "TEXTAREA" || Boolean(target && target.isContentEditable);
 
-    if (event.key === "/" && !typing) {
+    if (event.key === "Escape") {
+      if (searchInput && document.activeElement === searchInput) {
+        searchInput.value = "";
+        syncSearchGhost();
+      }
+      if (typing && target && target.blur) target.blur();
+      return;
+    }
+
+    // Commands that need a modifier, because bare letters belong to the query.
+    if (event.altKey) {
+      if (event.key === "r" || event.key === "R") {
+        event.preventDefault();
+        replay();
+        return;
+      }
+      if (event.key === "s" || event.key === "S") {
+        event.preventDefault();
+        skipAll();
+      }
+      return;
+    }
+
+    if (typing || event.metaKey || event.ctrlKey) return;
+
+    if (event.key === "/") {
       event.preventDefault();
-      if (searchInput) searchInput.focus();
+      focusSearch();
       return;
     }
 
-    if (event.key === "Escape" && searchInput && document.activeElement === searchInput) {
-      searchInput.value = "";
-      searchInput.blur();
-      return;
-    }
-
-    if ((event.key === "r" || event.key === "R") && !typing) {
+    if (/^[1-6]$/.test(event.key)) {
       event.preventDefault();
-      replay();
+      openPin(Number(event.key));
       return;
     }
 
-    if ((event.key === "s" || event.key === "S") && !typing && event.altKey) {
-      skipAll();
+    // Anything else you type is the search you came here to run.
+    if (event.key.length === 1 && event.key !== " ") {
+      event.preventDefault();
+      focusSearch(event.key);
     }
   });
 
