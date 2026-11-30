@@ -230,14 +230,16 @@
     const now = performance.now();
     if (now - paceAt > 220) {
       paceAt = now;
-      let backlog = 0;
+      // Only rush when the reader has scrolled past work that is still pending,
+      // never during the normal top-down build.
+      let overdue = 0;
       for (let i = 0; i < tasks.length; i += 1) {
         const task = tasks[i];
         if (task.built) continue;
-        if (task.el.getBoundingClientRect().top < window.innerHeight * 1.2) backlog += 1;
+        if (task.el.getBoundingClientRect().bottom < 0) overdue += 1;
         else break;
       }
-      pace = backlog > 3 ? Math.min(3, 1 + (backlog - 3) * 0.22) : 1;
+      pace = overdue > 2 ? Math.min(3, 1 + (overdue - 2) * 0.25) : 1;
     }
     return pace * (state.speed || 1);
   }
@@ -291,6 +293,26 @@
     return line;
   }
 
+  const CHATTER_CLAIM = [
+    "mine.",
+    "I called it.",
+    "you're on my pixel.",
+    "excuse me.",
+    "I was here first.",
+    "hands off."
+  ];
+  const CHATTER_REPLY = [
+    "relax.",
+    "you were late.",
+    "I'm typing.",
+    "calm down.",
+    "there's room.",
+    "after you, then."
+  ];
+  const CHATTER_BUMP = ["oops.", "watch it.", "sorry.", "oof.", "my bad.", "hey!"];
+  const TYPO_WORDS = "abcdefghijklmnopqrstuvwxyz";
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
   class Agent {
     constructor(def, index) {
       this.name = def.name;
@@ -302,9 +324,15 @@
       this.y = 150 + index * 92;
       this.rx = this.x;
       this.ry = this.y;
+      this.vx = 0;
+      this.vy = 0;
 
       this.busy = false;
       this.anim = null;
+      this.visible = false;
+      this.idleTimer = null;
+      this.bubble = null;
+      this.lastBump = 0;
 
       this.el = document.createElement("div");
       this.el.className = "cursor";
@@ -322,6 +350,7 @@
     paint(def) {
       this.color = def.color;
       this.ink = def.ink;
+      this.bubble = null;
       this.el.innerHTML =
         '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
         '<path d="M5.2 2.2 20 12.3l-7.4 1.1 3.5 7.1-2.9 1.4-3.4-7.1-4.6 4.2z" ' +
@@ -366,6 +395,39 @@
       });
     }
 
+    // A hand, not a robot: sometimes hesitates halfway, then settles with
+    // a tiny correction when it arrives.
+    travelTo(x, y, options) {
+      const agent = this;
+      const startX = this.x;
+      const startY = this.y;
+      const distance = Math.hypot(x - startX, y - startY);
+      const rival = agents.find((other) => other !== agent && other.visible);
+
+      return (async function () {
+        if (rival && distance > 200 && Math.random() < 0.55) {
+          // the scenic route: straight through a colleague
+          await agent.moveTo(
+            clamp(rival.rx + jitter(-24, 24), 22, window.innerWidth - 30),
+            clamp(rival.ry + jitter(-20, 20), 80, window.innerHeight - 44)
+          );
+          await wait(jitter(40, 130) / currentPace());
+        } else if (distance > 260 && Math.random() < 0.4) {
+          const midX = clamp((startX + x) / 2 + jitter(-70, 70), 24, window.innerWidth - 32);
+          const midY = clamp((startY + y) / 2 + jitter(-50, 50), 70, window.innerHeight - 44);
+          await agent.moveTo(midX, midY);
+          await wait(jitter(70, 210) / currentPace());
+        }
+
+        await agent.moveTo(x, y, options);
+
+        if (distance > 120 && Math.random() < 0.55) {
+          await wait(70);
+          await agent.moveTo(x + jitter(-2.6, 2.6), y + jitter(-2.6, 2.6), { duration: 150 });
+        }
+      })();
+    }
+
     animate(now) {
       if (this.anim) {
         const a = this.anim;
@@ -381,18 +443,20 @@
         }
       }
 
-      this.rx += (this.x - this.rx) * 0.34;
-      this.ry += (this.y - this.ry) * 0.34;
+      // springy knock-back from bumps
+      this.rx += this.vx;
+      this.ry += this.vy;
+      this.vx *= 0.78;
+      this.vy *= 0.78;
 
-      let ox = 0;
-      let oy = 0;
-      if (!this.busy) {
-        const t = now / 1000;
-        ox = Math.sin(t * 0.9 + this.index * 2.1) * 1.5 + this.index * 27;
-        oy = Math.cos(t * 1.15 + this.index * 1.7) * 1.5 + this.index * 23;
-      }
+      this.rx += (this.x - this.rx) * 0.32;
+      this.ry += (this.y - this.ry) * 0.32;
 
-      this.el.classList.toggle("is-resting", !this.busy);
+      // constant micro-tremble, stronger mid-flight
+      const tremble = this.anim ? 1.7 : 0.6;
+      const ox = Math.sin(now / 95 + this.index * 3.7) * tremble;
+      const oy = Math.cos(now / 117 + this.index * 2.3) * tremble;
+
       this.el.style.transform =
         "translate3d(" + (this.rx + ox).toFixed(2) + "px," + (this.ry + oy).toFixed(2) + "px,0)";
     }
@@ -413,6 +477,48 @@
       this.caret.style.display = "none";
     }
 
+    say(text, duration) {
+      if (this.bubble || !this.visible) return;
+      // Two voices at most: a claim and a comeback, never a chorus.
+      if (document.querySelectorAll(".cursor-say").length >= 2) return;
+      const bubble = document.createElement("span");
+      bubble.className = "cursor-say";
+      bubble.textContent = text;
+      this.el.appendChild(bubble);
+      this.bubble = bubble;
+      window.setTimeout(() => {
+        if (bubble.parentNode) bubble.remove();
+        if (this.bubble === bubble) this.bubble = null;
+      }, duration || 1500);
+    }
+
+    beginWork() {
+      if (this.idleTimer) {
+        window.clearTimeout(this.idleTimer);
+        this.idleTimer = null;
+      }
+      this.el.classList.remove("is-resting");
+      if (!this.visible) {
+        this.visible = true;
+        this.show();
+      }
+    }
+
+    endWork() {
+      if (this.idleTimer) window.clearTimeout(this.idleTimer);
+      const agent = this;
+      this.idleTimer = window.setTimeout(function () {
+        if (agent.busy) return;
+        // While work remains below the fold they stay on the page, just parked.
+        if (tasks.some(function (task) { return !task.built; })) {
+          agent.el.classList.add("is-resting");
+          return;
+        }
+        agent.visible = false;
+        agent.fade();
+      }, 900);
+    }
+
     stop() {
       if (this.anim) {
         const done = this.anim.resolve;
@@ -422,13 +528,29 @@
       this.hideCaret();
     }
 
-    show() {
+    hide() {
+      if (this.idleTimer) {
+        window.clearTimeout(this.idleTimer);
+        this.idleTimer = null;
+      }
+      this.visible = false;
+      this.el.classList.remove("is-resting");
       this.el.getAnimations().forEach((animation) => animation.cancel());
-      this.el.style.opacity = "";
+      this.el.style.opacity = "0";
+      this.hideCaret();
+    }
+
+    show() {
+      this.visible = true;
+      this.el.classList.remove("is-resting");
+      this.el.getAnimations().forEach((animation) => animation.cancel());
+      this.el.style.opacity = "1";
       this.caret.style.display = "none";
     }
 
     fade() {
+      this.visible = false;
+      this.el.classList.remove("is-resting");
       this.hideCaret();
       this.el.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: 420,
@@ -436,6 +558,88 @@
         fill: "forwards"
       });
     }
+  }
+
+  const stats = { typos: 0, bumps: 0, talks: 0 };
+  window.__swarm = stats;
+
+  function greetRival(agent) {
+    const now = performance.now();
+    if (now - lastChatter < 4200) return;
+    const rival = agents.find((other) => other !== agent && other.visible);
+    if (!rival) return;
+
+    lastChatter = now;
+    stats.talks += 1;
+    agent.say(pick(CHATTER_CLAIM), 1700);
+    window.setTimeout(function () {
+      if (rival.visible) rival.say(pick(CHATTER_REPLY), 1500);
+    }, 660);
+  }
+
+  function spark(x, y) {
+    const el = document.createElement("div");
+    el.className = "swarm-spark";
+    el.textContent = "✳";
+    const base = "translate3d(" + (x - 8) + "px," + (y - 12) + "px,0)";
+    el.style.transform = base;
+    caretLayer.appendChild(el);
+    el.animate(
+      [
+        { opacity: 0, transform: base + " scale(0.4)" },
+        { opacity: 1, offset: 0.25, transform: base + " scale(1)" },
+        { opacity: 0, transform: base + " scale(1.6) translateY(-7px)" }
+      ],
+      { duration: 640, easing: "ease-out" }
+    )
+      .finished.then(() => el.remove())
+      .catch(() => el.remove());
+  }
+
+  let lastChatter = 0;
+
+  function handleBumps(now) {
+    for (let i = 0; i < agents.length; i += 1) {
+      for (let j = i + 1; j < agents.length; j += 1) {
+        const a = agents[i];
+        const b = agents[j];
+        if (!a.visible || !b.visible) continue;
+        if (!a.anim && !b.anim) continue;
+
+        const dx = b.rx - a.rx;
+        const dy = b.ry - a.ry;
+        const distance = Math.hypot(dx, dy);
+        if (distance > 34 || distance < 0.5) continue;
+        if (now - a.lastBump < 1200 || now - b.lastBump < 1200) continue;
+
+        a.lastBump = now;
+        b.lastBump = now;
+
+        const nx = dx / distance;
+        const ny = dy / distance;
+        a.vx -= nx * 3.4;
+        a.vy -= ny * 3.4;
+        b.vx += nx * 3.4;
+        b.vy += ny * 3.4;
+
+        stats.bumps += 1;
+        spark((a.rx + b.rx) / 2, (a.ry + b.ry) / 2);
+        if (Math.random() < 0.5) a.say(pick(CHATTER_BUMP), 1200);
+      }
+    }
+  }
+
+  function maybeChatter(now) {
+    if (now - lastChatter < 8000) return;
+    const talking = agents.filter((agent) => agent.visible && agent.busy);
+    if (talking.length < 2 || Math.random() > 0.02) return;
+
+    lastChatter = now;
+    stats.talks += 1;
+    talking[0].say(pick(CHATTER_CLAIM), 1800);
+    window.setTimeout(function () {
+      if (talking[1]) talking[1].say(pick(CHATTER_REPLY), 1600);
+    }, 620);
   }
 
   function buildAgents() {
@@ -579,12 +783,38 @@
     const chars = task.chars;
     if (!chars || !chars.length) return;
 
-    
+    const typoChance = chars.length > 40 ? 0.72 : chars.length > 12 ? 0.48 : 0.16;
+    let typoAt = -1;
+    if (Math.random() < typoChance) {
+      typoAt = Math.min(
+        chars.length - 1,
+        Math.floor(jitter(chars.length * 0.25, Math.max(chars.length * 0.25 + 1, chars.length * 0.85)))
+      );
+    }
 
     for (let i = 0; i < chars.length; i++) {
       if (state.skipped) break;
       const character = chars[i];
       character.classList.add("on");
+
+      // slip on a key, notice it, fix it
+      if (i === typoAt) {
+        const real = character.textContent;
+        let wrong = real;
+        let guard = 0;
+        while (wrong === real && guard < 12) {
+          wrong = TYPO_WORDS[Math.floor(Math.random() * TYPO_WORDS.length)];
+          guard += 1;
+        }
+        character.textContent = wrong;
+        character.classList.add("typo");
+        stats.typos += 1;
+        if (Math.random() < 0.4) agent.say("typo.", 900);
+        await wait(jitter(240, 430) / currentPace());
+        character.textContent = real;
+        character.classList.remove("typo");
+        await wait(100 / currentPace());
+      }
 
       if (i % 2 === 0) {
         const rect = character.getBoundingClientRect();
@@ -593,12 +823,26 @@
           agent.x = rect.right + 6;
           agent.y = rect.top + rect.height * 0.55;
         }
-        await wait((13 / currentPace()) * jitter(0.55, 1.25));
+
+        let beat = (13 / currentPace()) * jitter(0.55, 1.35);
+        if (Math.random() < 0.07) beat += jitter(50, 150);
+        if (i > 0 && i % 27 === 0) beat += jitter(120, 300);
+        await wait(beat);
       }
     }
 
     if (state.skipped) chars.forEach((character) => character.classList.add("on"));
     agent.hideCaret();
+  }
+
+  function markBuilt(task) {
+    task.built = true;
+    task.el.dataset.built = "1";
+  }
+
+  function markUnbuilt(task) {
+    task.built = false;
+    task.el.dataset.built = "";
   }
 
   function revealTask(task) {
@@ -615,17 +859,19 @@
     if (task.busy || task.built) return;
     task.busy = true;
     agent.busy = true;
+    agent.beginWork();
+    greetRival(agent);
 
     try {
       let rect = task.el.getBoundingClientRect();
       const targetX = clamp(rect.left + Math.min(rect.width * 0.3, 150), 18, window.innerWidth - 40);
       const targetY = clamp(rect.top + Math.min(rect.height * 0.45, 26), 86, window.innerHeight - 48);
 
-      await agent.moveTo(targetX, targetY);
+      await agent.travelTo(targetX, targetY);
 
       if (state.skipped) {
         revealTask(task);
-        task.built = true;
+        markBuilt(task);
         return;
       }
 
@@ -634,7 +880,7 @@
       rect = task.kind === "type" ? textBounds(task.el) : task.el.getBoundingClientRect();
       if (rect.width < 2 || rect.height < 2) {
         revealTask(task);
-        task.built = true;
+        markBuilt(task);
         return;
       }
 
@@ -644,7 +890,7 @@
 
       if (state.skipped) {
         revealTask(task);
-        task.built = true;
+        markBuilt(task);
         fadeFrame(frame);
         return;
       }
@@ -657,15 +903,16 @@
         await wait(280 / currentPace());
         fadeFrame(frame);
       }
-      task.built = true;
+      markBuilt(task);
     } catch (err) {
       // Never leave content hidden because of a runtime hiccup.
       revealTask(task);
-      task.built = true;
+      markBuilt(task);
     } finally {
       task.busy = false;
       agent.busy = false;
       agent.hideCaret();
+      agent.endWork();
       updateProgress();
     }
   }
@@ -674,10 +921,11 @@
     if (task.busy || !task.built) return;
     task.busy = true;
     agent.busy = true;
+    agent.beginWork();
 
     try {
       const rect = task.kind === "type" ? textBounds(task.el) : task.el.getBoundingClientRect();
-      await agent.moveTo(
+      await agent.travelTo(
         clamp(rect.left + Math.min(rect.width * 0.25, 120), 18, window.innerWidth - 40),
         clamp(rect.top + Math.min(rect.height * 0.4, 24), 84, window.innerHeight - 40),
         { duration: 420 }
@@ -698,13 +946,14 @@
       }
 
       fadeFrame(frame);
-      task.built = false;
+      markUnbuilt(task);
     } catch (err) {
-      task.built = false;
+      markUnbuilt(task);
     } finally {
       task.busy = false;
       agent.busy = false;
       agent.hideCaret();
+      agent.endWork();
       updateProgress();
     }
   }
@@ -748,13 +997,14 @@
     if (!state.started || state.skipped || dir !== -1) return;
     if (now - lastUnbuildAt < 380) return;
 
+    // Walk up from the bottom of the document to the first piece of work sitting
+    // just under the fold, and take that one apart.
     for (let i = tasks.length - 1; i >= 0; i -= 1) {
       const task = tasks[i];
-      if (!task.built) continue;
-
       const rect = task.el.getBoundingClientRect();
-      const visible = rect.top > window.innerHeight * 0.5 && rect.top < window.innerHeight + 260;
-      if (visible) {
+      if (rect.top > window.innerHeight + 220) continue;
+      if (!task.built) continue;
+      if (rect.top > window.innerHeight * 0.55) {
         const agent = agents.find((candidate) => !candidate.busy);
         if (agent) {
           lastUnbuildAt = now;
@@ -815,10 +1065,7 @@
 
     if (!done) {
       completeAt = 0;
-      if (retired) {
-        retired = false;
-        agents.forEach((agent) => agent.show());
-      }
+      if (retired) retired = false;
       return;
     }
 
@@ -836,6 +1083,8 @@
 
   function tick(now) {
     agents.forEach((agent) => agent.animate(now));
+    handleBumps(now);
+    maybeChatter(now);
     trackScroll();
     scheduleBuild();
     scheduleUnbuild(now);
@@ -850,7 +1099,7 @@
   function revealEverything() {
     tasks.forEach((task) => {
       revealTask(task);
-      task.built = true;
+      markBuilt(task);
     });
     clearFrames();
     updateProgress();
@@ -886,7 +1135,7 @@
     retired = false;
 
     tasks.forEach((task) => {
-      task.built = false;
+      markUnbuilt(task);
       task.busy = false;
       if (task.kind === "type" && task.chars) {
         task.chars.forEach((character) => character.classList.remove("on"));
@@ -902,7 +1151,9 @@
     agents.forEach((agent) => {
       agent.busy = false;
       agent.stop();
-      agent.show();
+      agent.hide();
+      agent.vx = 0;
+      agent.vy = 0;
       agent.x = -170 - agent.index * 46;
       agent.y = 150 + agent.index * 92;
       agent.rx = agent.x;

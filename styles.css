@@ -289,6 +289,12 @@ kbd {
   color: var(--accent);
   margin-left: 0.25em;
   letter-spacing: 0;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease);
+}
+
+.hero-title .line:first-child[data-built="1"]::after {
+  opacity: 1;
 }
 
 .hero-title .line-italic {
@@ -1168,7 +1174,65 @@ kbd {
   position: absolute;
   top: 0;
   left: 0;
-  will-change: transform;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity 0.35s ease;
+}
+
+.cursor-say {
+  position: absolute;
+  left: 20px;
+  top: 33px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  border-bottom-left-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px -12px rgba(22, 21, 15, 0.65);
+  animation: say-in 0.24s var(--ease) both;
+}
+
+.cursor-say::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: -5px;
+  width: 8px;
+  height: 8px;
+  background: var(--paper);
+  border-left: 1px solid var(--line-strong);
+  border-top: 1px solid var(--line-strong);
+  transform: rotate(45deg);
+}
+
+@keyframes say-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.94);
+  }
+}
+
+.swarm-spark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1;
+  color: var(--accent);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.ch.typo {
+  color: var(--accent);
 }
 
 .cursor svg {
@@ -1178,7 +1242,7 @@ kbd {
 }
 
 .cursor.is-resting {
-  opacity: 0.5;
+  opacity: 0.5 !important;
   transition: opacity 0.5s ease;
 }
 
@@ -1229,13 +1293,13 @@ kbd {
 }
 
 .is-hidden-build {
-  opacity: 0.055;
+  opacity: 0;
   pointer-events: none;
 }
 
 .ch {
   display: inline;
-  opacity: 0.1;
+  opacity: 0;
   transition: opacity 0.14s linear;
 }
 
