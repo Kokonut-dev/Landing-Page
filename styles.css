@@ -390,17 +390,17 @@ html.is-ruled .crop {
   top: 0;
   left: 0;
   width: 84px;
-  height: 2px;
-  margin-top: -1px;
-  border-radius: 1px;
-  background: var(--ink);
+  height: 1px;
+  margin-top: -0.5px;
+  background: var(--line);
   transform-origin: 0 0;
   will-change: transform;
   opacity: 0;
 }
 
+/* taken out, it is still the same stroke: one pixel of the same ink as the rule */
 .mp-line.is-out {
-  opacity: 0.82;
+  opacity: 1;
 }
 
 .mp-spark {
