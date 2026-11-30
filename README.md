@@ -45,18 +45,27 @@ the rule at the top and the progress line in the corner.
   a walking pace once the reader is caught up.
 - When everything is built the cursors fade out and the progress line hides.
 
-### Typing you can follow
+### Cursors that do the work
 
+- **Boxes are drawn by the cursor.** The frame is a path that starts at the
+  corner nearest the hand; the pointer sits on the head of the stroke and pulls
+  it around the box, corner ticks popping as it turns.
+- **Text is written by the cursor.** The pointer sits at the writing position,
+  one character behind the ink, and moves along the line with the caret. Long
+  hops across a row snap, the way a hand flicks a mouse to the next column.
 - One keystroke per character. Display lines are struck slowly (~70 ms), body
   copy settles into a quicker rhythm (~30 ms), and every beat is jittered, so
   nothing lands on a metronome.
-- About 5% of keystrokes hold for a moment, long text stalls now and then, and
-  the caret lags one character behind the ink.
-- About half of longer strings get a **typo**: the wrong character lands in the
-  accent colour, the agent notices, fixes it, and sometimes says `typo.`
-- Idle agents park on the page as dimmed, tag-less cursors while work waits
-  below the fold. They bump into each other (spring knock-back, a spark, the odd
-  remark) and bicker in short speech bubbles, two voices at most.
+- About 5% of keystrokes hold for a moment, long strings stall now and then, and
+  about half of them get a **typo**: the wrong character lands in the accent
+  colour, the agent notices, fixes it, and sometimes says `typo.`
+- **Extra hands.** If the visible queue stays backed up for a second and a half,
+  an anonymous cursor walks in from the right edge to help — up to three of them.
+  They leave again once there is nothing waiting in view, so the page settles
+  back to the three named cursors.
+- Idle agents park as dimmed, tag-less cursors while work waits below the fold.
+  They bump into each other (spring knock-back, a spark, the odd remark) and
+  bicker in short speech bubbles, two voices at most.
 
 ## Credit
 
