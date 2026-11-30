@@ -201,7 +201,6 @@ svg {
   height: 84px;
   background: var(--paper);
   opacity: 0;
-  transition: opacity 0.18s ease;
 }
 
 .margins.is-stolen-left .margin-rule.is-left::after,
@@ -398,7 +397,6 @@ html.is-ruled .crop {
   transform-origin: 0 0;
   will-change: transform;
   opacity: 0;
-  transition: opacity 0.14s linear;
 }
 
 .mp-line.is-out {
