@@ -17,7 +17,7 @@ python3 -m http.server 8000
 | File | What it does |
 | --- | --- |
 | `index.html` | The page: greeting, clock, search, six quick links, footer. Elements marked `data-build="type"` get typed; everything else is framed and revealed. |
-| `styles.css` | Paper & ink editorial system: warm paper, oversized serif, hairline rules, film grain, midnight theme. |
+| `styles.css` | Paper & ink editorial system: warm paper, oversized serif, hairline rules, film grain, midnight theme, and the depth field the page scrolls through. |
 | `script.js` | The construction engine: cursor agents, measurement frames, character-by-character typing, scroll-linked deconstruction, progress HUD. |
 
 ## The page
@@ -66,6 +66,26 @@ the rule at the top and the progress line in the corner.
 - Idle agents park as dimmed, tag-less cursors while work waits below the fold.
   They bump into each other (spring knock-back, a spark, the odd remark) and
   bicker in short speech bubbles, two voices at most.
+
+## The scroll
+
+The page is not one flat sheet: the hero, the list and the footer sit on three
+depth planes, and the wheel is the camera.
+
+- Each plane rides its own camera ray from the middle of the screen, so a panel
+  below the fold arrives small and off in the distance and grows into place,
+  while the panel you just read tilts up, swells past the camera and burns off.
+- The tilt is small and the curve is flat in the middle band, so a panel you are
+  reading stays square and the text you are typing never drifts.
+- While the wheel is actually moving everything surges toward the camera, picks
+  up a little depth-of-field blur and dims at the edges, then settles flat again
+  the moment you stop — the 3D is something the scroll does, not a state the
+  page sits in.
+- Behind it all, a fixed field of warm and teal haze drifts at two different
+  rates, plus a vignette that comes up only while you are flying.
+- All of it is a `requestAnimationFrame` loop reading `scrollY`: no libraries,
+  no scroll listeners doing layout work, and `prefers-reduced-motion` turns the
+  whole thing off (planes stay flat, the haze is not rendered).
 
 ## Credit
 
