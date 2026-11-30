@@ -50,6 +50,28 @@ One screen holds the things you actually open a tab to do:
 | `alt`+`s` | skip the build |
 | theme toggle | paper / midnight, remembered |
 
+## The margins
+
+The column is capped at 1600px, so the paper either side of it on a wide screen
+is not empty by accident: it is a printed page's margin. When the build
+finishes, the margins are ruled — a hairline down each side with a piece
+missing, a running head set vertically, a folio in each bottom corner, crop
+marks at the four corners.
+
+Two cursors live out there, and they have nothing left to build:
+
+- They chase each other around one margin for a while.
+- One of them tears the missing piece out of the margin rule and runs with it.
+  The hole in the hairline stays exactly where it was.
+- The other catches up and bonks it — a spark, a hop, `mine` / `ow` — and the
+  piece drops to the floor of the margin.
+- The loser traipses across, picks it up, carries it back to the notch and
+  sulks. Then they swap roles, and the next loop happens in the other margin.
+
+It only runs where there is a margin to run in (1820px and wider), it is
+`aria-hidden`, it rides the `requestAnimationFrame` the page already runs, and
+`prefers-reduced-motion` leaves the margins ruled and the cursors at home.
+
 ## The build
 
 A reload is a blank sheet. Nothing is printed ahead of the animation: the page

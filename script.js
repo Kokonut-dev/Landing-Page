@@ -1418,6 +1418,7 @@
 
   function maybeRetire(now) {
     const done = tasks.every((task) => task.built);
+    if (done) ruleMargins();
 
     if (!done) {
       completeAt = 0;
@@ -1468,9 +1469,360 @@
     scheduleUnbuild(now);
     updateGuides();
     updateHudLabel();
+    if (marginPlay) marginPlay.frame(now);
     maybeRetire(now);
     window.requestAnimationFrame(tick);
   }
+
+  /* ── the margins: ruled when the page is done, then the cursors play ── */
+
+  let marginsRuled = false;
+
+  function ruleMargins() {
+    if (marginsRuled) return;
+    marginsRuled = true;
+    document.documentElement.classList.add("is-ruled");
+  }
+
+  const marginsEl = $("#margins");
+  const marginStage = $("#margin-play");
+
+  const marginPlay = (function marginGame() {
+    if (!marginsEl || !marginStage) return null;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+
+    const CURSOR_PATH = "M5.2 2.2 20 12.3l-7.4 1.1 3.5 7.1-2.9 1.4-3.4-7.1-4.6 4.2z";
+    const LOOP = 15200;
+
+    function makeCursor(cls) {
+      const el = document.createElement("div");
+      el.className = "mp-cursor " + cls;
+      el.innerHTML =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + CURSOR_PATH + '"></path></svg>';
+      marginStage.appendChild(el);
+      return { el: el, x: 0, y: 0, tx: 0, ty: 0, say: null };
+    }
+
+    const one = makeCursor("is-a");
+    const two = makeCursor("is-b");
+
+    const scrap = document.createElement("div");
+    scrap.className = "mp-scrap";
+    marginStage.appendChild(scrap);
+    const scrapPos = { x: 0, y: 0, tx: 0, ty: 0 };
+
+    const spark = document.createElement("span");
+    spark.className = "mp-spark";
+    spark.textContent = "✳";
+    marginStage.appendChild(spark);
+
+    let playing = false;
+    let t0 = 0;
+    let step = 0;
+    let lastWander = 0;
+    let side = "left";
+    let locked = false;
+    let follow = true;
+    let dropped = false;
+    let runner = one;
+    let chaser = two;
+    let carrier = null;
+    const steps = [];
+
+    function bounds(forSide) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const half = Math.max(0, (w - 1600) / 2);
+      const top = 78;
+      const tall = Math.max(0, h - 156);
+      // Play around the notch the scrap sits in, not the whole margin: a compact
+      // field reads better than two cursors crossing a metre of paper.
+      const notchY = top + tall * 0.46;
+      const spread = Math.min(300, Math.max(140, tall * 0.28));
+      const minY = Math.max(140, notchY - spread);
+      const maxY = Math.min(h - 150, notchY + spread);
+      if (forSide === "left") {
+        return {
+          minX: 66,
+          maxX: Math.max(104, half - 26),
+          minY: minY,
+          maxY: maxY,
+          ruleX: 54,
+          ruleTop: top,
+          tall: tall
+        };
+      }
+      return {
+        minX: Math.min(w - 104, w - half + 26),
+        maxX: w - 66,
+        minY: minY,
+        maxY: maxY,
+        ruleX: w - 54,
+        ruleTop: top,
+        tall: tall
+      };
+    }
+
+    function home() {
+      const b = bounds(side);
+      return { x: b.ruleX - 11, y: b.ruleTop + b.tall * 0.46 - 15 };
+    }
+
+    function placeScrap() {
+      const spot = home();
+      scrapPos.x = scrapPos.tx = spot.x;
+      scrapPos.y = scrapPos.ty = spot.y;
+      scrap.style.transform = "translate3d(" + spot.x + "px," + spot.y + "px,0)";
+    }
+
+    function say(who, text, ms) {
+      if (who.say) who.say.remove();
+      const node = document.createElement("span");
+      node.className = "cursor-say";
+      node.textContent = text;
+      who.el.appendChild(node);
+      who.say = node;
+      window.setTimeout(() => {
+        if (who.say === node) {
+          node.remove();
+          who.say = null;
+        }
+      }, ms || 1400);
+    }
+
+    function hop(who) {
+      who.el.classList.remove("is-hop");
+      void who.el.offsetWidth;
+      who.el.classList.add("is-hop");
+      window.setTimeout(() => who.el.classList.remove("is-hop"), 380);
+    }
+
+    function burst(x, y) {
+      spark.animate(
+        [
+          { transform: "translate3d(" + x + "px," + y + "px,0) scale(0.45)", opacity: 0 },
+          {
+            transform: "translate3d(" + x + "px," + (y - 6) + "px,0) scale(1.3)",
+            opacity: 1,
+            offset: 0.3
+          },
+          { transform: "translate3d(" + x + "px," + (y - 20) + "px,0) scale(0.9)", opacity: 0 }
+        ],
+        { duration: 560, easing: "ease-out" }
+      );
+    }
+
+    function wander(now) {
+      const b = bounds(side);
+      runner.tx = b.minX + Math.random() * (b.maxX - b.minX);
+      runner.ty = b.minY + Math.random() * (b.maxY - b.minY);
+      lastWander = now;
+    }
+
+    function enter(now) {
+      const b = bounds(side);
+      one.x = b.minX + (b.maxX - b.minX) * 0.3;
+      one.y = window.innerHeight + 40;
+      two.x = one.x + 54;
+      two.y = window.innerHeight + 96;
+      runner = one;
+      chaser = two;
+      carrier = null;
+      locked = false;
+      follow = true;
+      wander(now);
+      chaser.tx = runner.x;
+      chaser.ty = runner.y;
+    }
+
+    steps.push({ at: 0, run: (now) => enter(now) });
+    steps.push({ at: 700, run: (now) => wander(now) });
+    steps.push({
+      at: 4800,
+      run: () => {
+        locked = true;
+        const spot = home();
+        runner.tx = spot.x + 12;
+        runner.ty = spot.y + 6;
+      }
+    });
+    steps.push({
+      at: 5900,
+      run: () => {
+        carrier = runner;
+        say(chaser, "hey —", 1100);
+        const b = bounds(side);
+        runner.tx = b.minX + (b.maxX - b.minX) * 0.5;
+        runner.ty = b.minY + 26;
+      }
+    });
+    steps.push({
+      at: 7300,
+      run: () => {
+        const b = bounds(side);
+        runner.tx = b.maxX - 8;
+        runner.ty = b.minY + 8;
+      }
+    });
+    steps.push({
+      at: 8100,
+      run: () => {
+        const mx = (runner.x + chaser.x) / 2;
+        const my = (runner.y + chaser.y) / 2 - 6;
+        burst(mx, my);
+        hop(runner);
+        hop(chaser);
+        carrier = null;
+        dropped = true;
+        say(runner, "mine", 1500);
+        say(chaser, "ow", 1200);
+        const b = bounds(side);
+        runner.tx = b.minX + 10;
+        runner.ty = b.maxY - 10;
+        chaser.tx = b.maxX;
+        chaser.ty = b.maxY - 24;
+        scrapPos.tx = Math.min(b.maxX - 8, Math.max(b.minX + 8, mx + 34));
+        scrapPos.ty = b.maxY - 6;
+      }
+    });
+    steps.push({
+      at: 10300,
+      run: () => {
+        carrier = chaser;
+        follow = false;
+        dropped = false;
+        say(chaser, "got it", 1200);
+        const b = bounds(side);
+        chaser.tx = scrapPos.x - 8;
+        chaser.ty = scrapPos.y - 10;
+        runner.tx = b.maxX - 10;
+        runner.ty = b.minY + 30;
+      }
+    });
+    steps.push({
+      at: 11500,
+      run: () => {
+        // still carrying it, but back to the rule it came from
+        const spot = home();
+        const b = bounds(side);
+        chaser.tx = spot.x + 14;
+        chaser.ty = spot.y + 8;
+        runner.tx = b.maxX - 12;
+        runner.ty = b.maxY - 34;
+      }
+    });
+    steps.push({
+      at: 12900,
+      run: () => {
+        carrier = null;
+        dropped = false;
+        say(runner, "hmph", 1100);
+      }
+    });
+    steps.push({
+      at: 13600,
+      run: () => {
+        const swap = runner;
+        runner = chaser;
+        chaser = swap;
+        locked = false;
+        follow = true;
+        const b = bounds(side);
+        runner.tx = b.minX + (b.maxX - b.minX) * 0.4;
+        runner.ty = b.minY + (b.maxY - b.minY) * 0.4;
+      }
+    });
+
+    function ease(cursor, k) {
+      cursor.x += (cursor.tx - cursor.x) * k;
+      cursor.y += (cursor.ty - cursor.y) * k;
+      const wobble = Math.sin((performance.now() - t0) / 240 + (cursor === one ? 0 : 1.9)) * 0.9;
+      cursor.el.style.transform =
+        "translate3d(" + cursor.x.toFixed(1) + "px," + (cursor.y + wobble).toFixed(1) + "px,0)";
+    }
+
+    function cycle(now) {
+      if (one.say) one.say.remove();
+      if (two.say) two.say.remove();
+      one.say = two.say = null;
+      side = side === "left" ? "right" : "left";
+      step = 0;
+      t0 = now;
+      enter(now);
+      placeScrap();
+    }
+
+    function begin(now) {
+      playing = true;
+      placeScrap();
+      enter(now);
+      t0 = now + 1400;
+      window.setTimeout(() => marginStage.classList.add("is-on"), 700);
+    }
+
+    function frame(now) {
+      if (window.innerWidth < 1820) return;
+      if (!document.documentElement.classList.contains("is-ruled")) return;
+      if (!playing) {
+        begin(now);
+        return;
+      }
+
+      const t = now - t0;
+      if (t < 0) return;
+
+      while (step < steps.length && t >= steps[step].at) {
+        steps[step].run(now);
+        step += 1;
+      }
+
+      if (t > LOOP) {
+        cycle(now);
+        return;
+      }
+
+      if (follow) {
+        chaser.tx = runner.x - 15;
+        chaser.ty = runner.y - 10;
+      }
+
+      if (!locked && now - lastWander > 1150) wander(now);
+
+      ease(runner, 0.105);
+      ease(chaser, 0.085);
+
+      if (carrier) {
+        scrapPos.tx = carrier.x + 13;
+        scrapPos.ty = carrier.y + 7;
+      } else if (!dropped) {
+        // nobody is holding it: it drifts back to the notch it came from
+        const back = home();
+        scrapPos.tx = back.x;
+        scrapPos.ty = back.y;
+      }
+      scrapPos.x += (scrapPos.tx - scrapPos.x) * 0.17;
+      scrapPos.y += (scrapPos.ty - scrapPos.y) * 0.17;
+      const tilt = carrier ? (carrier === runner ? 10 : -10) : 0;
+      scrap.style.transform =
+        "translate3d(" + scrapPos.x.toFixed(1) + "px," + scrapPos.y.toFixed(1) + "px,0) rotate(" +
+        tilt + "deg)";
+    }
+
+    function reset() {
+      playing = false;
+      carrier = null;
+      dropped = false;
+      follow = true;
+      step = 0;
+      locked = false;
+      if (one.say) one.say.remove();
+      if (two.say) two.say.remove();
+      one.say = two.say = null;
+      marginStage.classList.remove("is-on");
+    }
+
+    return { frame: frame, reset: reset };
+  })();
 
   /* ── controls ────────────────────────────────────────────────── */
 
@@ -1526,6 +1878,9 @@
     });
 
     clearFrames();
+    marginsRuled = false;
+    document.documentElement.classList.remove("is-ruled");
+    if (marginPlay) marginPlay.reset();
     if (hud) hud.classList.remove("is-hidden");
     updateProgress();
 

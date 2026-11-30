@@ -12,6 +12,7 @@
   --line-strong: rgba(22, 21, 15, 0.34);
   --accent: #e04e2a;
   --accent-soft: rgba(224, 78, 42, 0.12);
+  --teal: #1f6f5c;
   --guide: rgba(22, 21, 15, 0.24);
   --serif: "Instrument Serif", "Times New Roman", serif;
   --sans: "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -30,6 +31,7 @@
   --line-strong: rgba(240, 236, 226, 0.34);
   --accent: #ff6b3d;
   --accent-soft: rgba(255, 107, 61, 0.14);
+  --teal: #8fe0c0;
   --guide: rgba(240, 236, 226, 0.24);
 }
 
@@ -146,6 +148,264 @@ svg {
     transform: none !important;
     opacity: 1 !important;
   }
+}
+
+/* ── printed margins ─────────────────────────────────────────────
+   The shell is capped at 1600px, so a wide window leaves a band of bare
+   paper on each side. Those bands are ruled like a sheet — margin rules,
+   running heads, folio, crop marks — and the cursors play in them. */
+
+.margins {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  display: none;
+}
+
+@media (min-width: 1820px) {
+  .margins {
+    display: block;
+  }
+}
+
+.margin-rule {
+  position: fixed;
+  top: 78px;
+  bottom: 78px;
+  width: 1px;
+  background: var(--line);
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+  transition: transform 1s var(--ease);
+}
+
+.margin-rule.is-left {
+  left: 54px;
+}
+
+.margin-rule.is-right {
+  right: 54px;
+  transition-delay: 0.22s;
+}
+
+/* a piece of the rule is missing: one of the cursors has it */
+.margin-rule::after {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: calc(46% - 16px);
+  width: 11px;
+  height: 32px;
+  background: var(--paper);
+}
+
+.margin-run,
+.margin-folio {
+  position: fixed;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  opacity: 0;
+  transition: opacity 1s ease 0.45s;
+}
+
+.margin-folio {
+  bottom: 30px;
+  letter-spacing: 0.2em;
+  transition-delay: 0.7s;
+}
+
+.margin-run.is-left {
+  left: 30px;
+  top: 50%;
+  transform: translateY(-50%) rotate(180deg);
+  writing-mode: vertical-rl;
+}
+
+.margin-run.is-right {
+  right: 30px;
+  top: 50%;
+  transform: translateY(-50%);
+  writing-mode: vertical-rl;
+}
+
+.margin-folio.is-left {
+  left: 51px;
+}
+
+.margin-folio.is-right {
+  right: 51px;
+}
+
+.crop {
+  position: fixed;
+  width: 13px;
+  height: 13px;
+  opacity: 0;
+  transition: opacity 0.8s ease 0.9s;
+}
+
+.crop::before,
+.crop::after {
+  content: "";
+  position: absolute;
+  background: var(--line-strong);
+}
+
+.crop::before {
+  width: 13px;
+  height: 1px;
+}
+
+.crop::after {
+  width: 1px;
+  height: 13px;
+}
+
+.crop.is-tl {
+  top: 24px;
+  left: 24px;
+}
+
+.crop.is-tr {
+  top: 24px;
+  right: 24px;
+  transform: scaleX(-1);
+}
+
+.crop.is-bl {
+  bottom: 24px;
+  left: 24px;
+  transform: scaleY(-1);
+}
+
+.crop.is-br {
+  bottom: 24px;
+  right: 24px;
+  transform: scale(-1);
+}
+
+/* ruled only once the page itself is finished */
+html.is-ruled .margin-rule {
+  transform: scaleY(1);
+}
+
+html.is-ruled .margin-run {
+  opacity: 0.72;
+}
+
+html.is-ruled .margin-folio {
+  opacity: 0.72;
+}
+
+html.is-ruled .crop {
+  opacity: 0.45;
+}
+
+/* ── two cursors with nothing left to build ───────────────────── */
+
+.margin-play {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+.margin-play.is-on {
+  opacity: 1;
+}
+
+.mp-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+.mp-cursor svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  filter: drop-shadow(0 2px 4px rgba(10, 8, 4, 0.24));
+}
+
+.mp-cursor path {
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.mp-cursor.is-a path {
+  fill: var(--accent);
+  stroke: var(--paper);
+}
+
+.mp-cursor.is-b path {
+  fill: var(--teal);
+  stroke: var(--paper);
+}
+
+.mp-cursor .cursor-say {
+  left: 16px;
+  top: 27px;
+  padding: 3px 7px;
+  font-size: 10px;
+}
+
+.mp-cursor.is-hop svg {
+  animation: mp-hop 0.34s var(--ease);
+}
+
+@keyframes mp-hop {
+  0% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-6px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.mp-scrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 22px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  will-change: transform;
+}
+
+/* the corner folds up, like a piece of paper someone tore off the margin */
+.mp-scrap::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  width: 0;
+  height: 0;
+  border-top: 7px solid var(--paper);
+  border-left: 7px solid transparent;
+  box-shadow: -1px 1px 0 0 var(--line-strong);
+}
+
+.mp-spark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.is-reduced .margin-play {
+  display: none;
 }
 
 /* ── shell & topbar ─────────────────────────────────────────── */

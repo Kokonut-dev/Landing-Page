@@ -30,6 +30,18 @@
     <div class="swarm-cursors" id="swarm-cursors"></div>
   </div>
 
+  <!-- the printed margins: ruled once the page is built, then the cursors play -->
+  <div class="margins" id="margins" aria-hidden="true">
+    <span class="margin-rule is-left"></span>
+    <span class="margin-rule is-right"></span>
+    <span class="margin-run is-left">Kokonut · home base</span>
+    <span class="margin-run is-right">Set in Instrument Serif &amp; JetBrains Mono</span>
+    <span class="margin-folio is-left">01 — 06</span>
+    <span class="margin-folio is-right">Built by hand</span>
+    <i class="crop is-tl"></i><i class="crop is-tr"></i><i class="crop is-bl"></i><i class="crop is-br"></i>
+    <div class="margin-play" id="margin-play"></div>
+  </div>
+
   <div class="progress-rail" aria-hidden="true"><span id="progress-fill"></span></div>
 
   <div class="shell">
@@ -248,6 +260,11 @@
       [data-build] { opacity: 1 !important; }
       .ch { opacity: 1 !important; }
       .build-hud, .swarm-layer, .progress-rail { display: none !important; }
+      /* the sheet is still ruled, there is just nobody to play in it */
+      .margin-rule { transform: none !important; }
+      .margin-run, .margin-folio { opacity: 0.72 !important; }
+      .crop { opacity: 0.45 !important; }
+      .margin-play { display: none !important; }
     </style>
   </noscript>
 
