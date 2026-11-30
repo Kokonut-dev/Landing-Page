@@ -243,8 +243,13 @@ svg {
   color: var(--ink-soft);
 }
 
+.eyebrow-text {
+  min-width: 0;
+}
+
 .eyebrow-rule {
   display: inline-block;
+  flex: none;
   width: clamp(24px, 5vw, 64px);
   height: 1px;
   background: var(--accent);
@@ -482,6 +487,10 @@ kbd {
   letter-spacing: 0.15em;
   text-transform: uppercase;
   color: var(--ink-soft);
+}
+
+.section-label-text {
+  min-width: 0;
 }
 
 .section-label {

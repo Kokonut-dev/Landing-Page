@@ -281,6 +281,7 @@
   const guideH = makeGuideLine();
   const guideV = makeGuideLine();
   const agents = [];
+  window.__agents = agents; window.__tasks = () => tasks; // debug
 
   function makeGuideLine() {
     const line = document.createElementNS(SVG_NS, "line");
@@ -319,6 +320,8 @@
       this.color = def.color;
       this.ink = def.ink;
       this.index = index;
+      this.slot = def.slot == null ? index : def.slot;
+      this.extra = !!def.extra;
 
       this.x = -170 - index * 46;
       this.y = 150 + index * 92;
@@ -351,13 +354,16 @@
       this.color = def.color;
       this.ink = def.ink;
       this.bubble = null;
+      const label = this.extra ? "" : def.name;
       this.el.innerHTML =
         '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
         '<path d="M5.2 2.2 20 12.3l-7.4 1.1 3.5 7.1-2.9 1.4-3.4-7.1-4.6 4.2z" ' +
         'fill="' + def.color + '" stroke="' + def.ink + '" stroke-width="1.1" stroke-linejoin="round"/></svg>' +
-        '<span class="cursor-tag" style="background:' + def.color + ";color:" + def.ink + '">' +
-        def.name +
-        "</span>";
+        (label
+          ? '<span class="cursor-tag" style="background:' + def.color + ";color:" + def.ink + '">' +
+            label +
+            "</span>"
+          : "");
       this.caret.style.background = def.color;
     }
 
@@ -461,6 +467,22 @@
         "translate3d(" + (this.rx + ox).toFixed(2) + "px," + (this.ry + oy).toFixed(2) + "px,0)";
     }
 
+    // Sit exactly where the next character will land: the pointer leads the
+    // text, it does not hover nearby. Long hops across a row snap, like a hand
+    // flicking the mouse to the next column.
+    followCaret(rect) {
+      this.placeCaret(rect);
+      const x = rect.right + 3;
+      const y = rect.top + rect.height * 0.84;
+      if (Math.hypot(x - this.x, y - this.y) > 240) {
+        this.x = this.rx = x;
+        this.y = this.ry = y;
+        return;
+      }
+      this.x = x;
+      this.y = y;
+    }
+
     placeCaret(rect) {
       const height = Math.max(10, rect.height * 0.92);
       this.caret.style.display = "block";
@@ -493,6 +515,7 @@
     }
 
     beginWork() {
+      this.leaving = false;
       if (this.idleTimer) {
         window.clearTimeout(this.idleTimer);
         this.idleTimer = null;
@@ -560,7 +583,7 @@
     }
   }
 
-  const stats = { typos: 0, bumps: 0, talks: 0 };
+  const stats = { typos: 0, bumps: 0, talks: 0, joins: 0 };
   window.__swarm = stats;
 
   function greetRival(agent) {
@@ -642,16 +665,53 @@
     }, 620);
   }
 
+  const MAX_AGENTS = 6;
+
   function buildAgents() {
     const defs = PALETTES[root.getAttribute("data-theme") === "midnight" ? "midnight" : "paper"];
     if (!agents.length) {
-      defs.forEach((def, index) => agents.push(new Agent(def, index)));
+      defs.forEach((def, index) => agents.push(new Agent({ ...def, slot: index }, index)));
     } else {
-      agents.forEach((agent, index) => agent.paint(defs[index % defs.length]));
+      agents.forEach((agent) => agent.paint(defs[agent.slot % defs.length]));
     }
   }
 
   buildAgents();
+
+  // Extra hands: anonymous cursors that walk in from the right when the page
+  // is behind and every named agent is already busy.
+  function spawnAgent() {
+    const defs = PALETTES[root.getAttribute("data-theme") === "midnight" ? "midnight" : "paper"];
+    const slot = agents.length % defs.length;
+    const base = defs[slot];
+    const agent = new Agent({ name: "", color: base.color, ink: base.ink, slot: slot, extra: true }, agents.length);
+    agent.leaving = false;
+    agent.x = window.innerWidth + 30 + jitter(0, 60);
+    agent.y = jitter(140, Math.max(200, window.innerHeight - 160));
+    agent.rx = agent.x;
+    agent.ry = agent.y;
+    agents.push(agent);
+    agent.beginWork();
+    agent.el.style.opacity = "1";
+    stats.joins += 1;
+  }
+
+  function removeExtras() {
+    for (let i = agents.length - 1; i >= 0; i -= 1) {
+      const agent = agents[i];
+      if (!agent.extra) continue;
+      // Never pull the element out from under a hand that is still working:
+      // its move promises are resolved by the tick loop.
+      if (agent.busy || agent.anim) {
+        agent.leaving = false;
+        continue;
+      }
+      agent.stop();
+      agent.el.remove();
+      agent.caret.remove();
+      agents.splice(i, 1);
+    }
+  }
 
   /* ── drawing helpers ─────────────────────────────────────────── */
 
@@ -679,83 +739,149 @@
     }
   }
 
-  function drawFrame(rect, color, duration) {
+  const easeInOut = (p) => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
+
+  // The box an agent is about to draw, expressed as a path that starts at the
+  // corner closest to the hand and walks around the rectangle.
+  function framePath(rect, fromX, fromY) {
     const pad = 7;
     const x = Math.round(rect.left - pad);
     const y = Math.round(rect.top - pad);
-    const width = Math.round(rect.width + pad * 2);
-    const height = Math.round(rect.height + pad * 2);
-    const perimeter = Math.max(1, 2 * (width + height));
-
-    const shape = document.createElementNS(SVG_NS, "rect");
-    shape.setAttribute("x", x);
-    shape.setAttribute("y", y);
-    shape.setAttribute("width", width);
-    shape.setAttribute("height", height);
-    shape.setAttribute("rx", "3");
-    shape.setAttribute("fill", "none");
-    shape.setAttribute("stroke", color);
-    shape.setAttribute("stroke-width", "1.25");
-    shape.setAttribute("stroke-linejoin", "round");
-    shape.setAttribute("stroke-dasharray", String(perimeter));
-    shape.setAttribute("stroke-dashoffset", String(perimeter));
-    guideSvg.appendChild(shape);
-
-    const animation = shape.animate(
-      [{ strokeDashoffset: perimeter }, { strokeDashoffset: 0 }],
-      {
-        duration: Math.max(150, (duration || 420) / currentPace()),
-        easing: "cubic-bezier(.2,.75,.25,1)",
-        fill: "forwards"
-      }
-    );
-
-    return { shape: shape, animation: animation };
-  }
-
-  function markCorners(rect, color) {
-    const pad = 7;
-    const x = rect.left - pad;
-    const y = rect.top - pad;
-    const w = rect.width + pad * 2;
-    const h = rect.height + pad * 2;
-    const tick = Math.min(14, Math.max(8, Math.min(w, h) * 0.18));
+    const w = Math.max(10, Math.round(rect.width + pad * 2));
+    const h = Math.max(10, Math.round(rect.height + pad * 2));
     const corners = [
-      [x, y, 1, 1],
-      [x + w, y, -1, 1],
-      [x, y + h, 1, -1],
-      [x + w, y + h, -1, -1]
+      { x: x, y: y },
+      { x: x + w, y: y },
+      { x: x + w, y: y + h },
+      { x: x, y: y + h }
     ];
 
+    let start = 0;
+    let best = Infinity;
     corners.forEach((corner, index) => {
-      const [cx, cy, dx, dy] = corner;
-      const group = document.createElementNS(SVG_NS, "g");
-      group.setAttribute("stroke", color);
-      group.setAttribute("stroke-width", "2");
-      group.setAttribute("stroke-linecap", "square");
-      group.setAttribute("opacity", "0");
+      const distance = Math.hypot(corner.x - fromX, corner.y - fromY);
+      if (distance < best) {
+        best = distance;
+        start = index;
+      }
+    });
 
-      [["0", "0", String(tick * dx), "0"], ["0", "0", "0", String(tick * dy)]].forEach((line) => {
-        const node = document.createElementNS(SVG_NS, "line");
-        node.setAttribute("x1", cx);
-        node.setAttribute("y1", cy);
-        node.setAttribute("x2", cx + Number(line[2]));
-        node.setAttribute("y2", cy + Number(line[3]));
-        group.appendChild(node);
-      });
+    const points = [];
+    for (let i = 0; i <= 4; i += 1) points.push(corners[(start + i) % 4]);
 
-      guideSvg.appendChild(group);
-      group
-        .animate(
-          [
-            { opacity: 0 },
-            { opacity: 1, offset: 0.3 },
-            { opacity: 0, offset: 1 }
-          ],
-          { duration: 620, delay: index * 40, easing: "ease-out", fill: "forwards" }
-        )
-        .finished.then(() => group.remove())
-        .catch(() => group.remove());
+    const stops = [0];
+    let length = 0;
+    for (let i = 0; i < 4; i += 1) {
+      length += Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
+      stops.push(length);
+    }
+
+    const d = points.map((point, i) => (i ? "L" : "M") + point.x + " " + point.y).join(" ");
+    return { x: x, y: y, w: w, h: h, points: points, stops: stops, length: length, d: d };
+  }
+
+  function pointAlong(path, distance) {
+    let i = 0;
+    while (i < 3 && distance > path.stops[i + 1]) i += 1;
+    const span = path.stops[i + 1] - path.stops[i] || 1;
+    const t = clamp((distance - path.stops[i]) / span, 0, 1);
+    return {
+      x: path.points[i].x + (path.points[i + 1].x - path.points[i].x) * t,
+      y: path.points[i].y + (path.points[i + 1].y - path.points[i].y) * t
+    };
+  }
+
+  function flashCorner(x, y, dx, dy, color) {
+    const tick = 9;
+    const group = document.createElementNS(SVG_NS, "g");
+    group.setAttribute("stroke", color);
+    group.setAttribute("stroke-width", "2");
+    group.setAttribute("stroke-linecap", "square");
+    group.setAttribute("opacity", "0");
+
+    [
+      [tick * dx, 0],
+      [0, tick * dy]
+    ].forEach((line) => {
+      const node = document.createElementNS(SVG_NS, "line");
+      node.setAttribute("x1", x);
+      node.setAttribute("y1", y);
+      node.setAttribute("x2", x + line[0]);
+      node.setAttribute("y2", y + line[1]);
+      group.appendChild(node);
+    });
+
+    guideSvg.appendChild(group);
+    group
+      .animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0, offset: 1 }], {
+        duration: 700,
+        easing: "ease-out",
+        fill: "forwards"
+      })
+      .finished.then(() => group.remove())
+      .catch(() => group.remove());
+  }
+
+  // Draw the frame with the cursor at the head of the stroke: the pointer
+  // literally pulls the line around the box, corner ticks popping as it turns.
+  function traceFrame(rect, agent, duration) {
+    const path = framePath(rect, agent.x, agent.y);
+    const shape = document.createElementNS(SVG_NS, "path");
+    shape.setAttribute("d", path.d);
+    shape.setAttribute("fill", "none");
+    shape.setAttribute("stroke", agent.color);
+    shape.setAttribute("stroke-width", "1.25");
+    shape.setAttribute("stroke-linejoin", "round");
+    shape.setAttribute("stroke-dasharray", String(path.length));
+    shape.setAttribute("stroke-dashoffset", String(path.length));
+    guideSvg.appendChild(shape);
+
+    const ms = Math.max(
+      170,
+      (duration || clamp(path.length * 0.6, 230, 520)) / currentPace()
+    );
+    const flashed = [true, false, false, false];
+
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      const cornerAt = (index) => {
+        const point = path.points[index];
+        return point;
+      };
+
+      const step = (now) => {
+        const p = clamp((now - t0) / ms, 0, 1);
+        const drawn = path.length * easeInOut(p);
+        shape.setAttribute("stroke-dashoffset", String(path.length - drawn));
+
+        const head = pointAlong(path, drawn);
+        agent.x = head.x;
+        agent.y = head.y;
+        // The tip has to sit on the stroke it is pulling, not trail behind it.
+        agent.rx = head.x;
+        agent.ry = head.y;
+
+        for (let i = 1; i < 4; i += 1) {
+          if (!flashed[i] && drawn >= path.stops[i]) {
+            flashed[i] = true;
+            const point = cornerAt(i);
+            flashCorner(
+              point.x,
+              point.y,
+              point.x === path.x ? 1 : -1,
+              point.y === path.y ? 1 : -1,
+              agent.color
+            );
+          }
+        }
+
+        if (p < 1) {
+          window.requestAnimationFrame(step);
+        } else {
+          resolve({ shape: shape });
+        }
+      };
+      window.requestAnimationFrame(step);
     });
   }
 
@@ -773,7 +899,7 @@
   }
 
   function clearFrames() {
-    $$("rect", guideSvg).forEach((shape) => shape.remove());
+    $$("rect, path", guideSvg).forEach((shape) => shape.remove());
     [guideH, guideV].forEach((line) => (line.style.display = "none"));
   }
 
@@ -794,6 +920,14 @@
         chars.length - 1,
         Math.floor(jitter(chars.length * 0.25, Math.max(chars.length * 0.25 + 1, chars.length * 0.85)))
       );
+    }
+
+    // Pen down at the first character before the first keystroke.
+    const first = chars[0].getBoundingClientRect();
+    if (first && first.height > 0) {
+      await agent.travelTo(first.left + 3, first.top + first.height * 0.84, { duration: 190 });
+      agent.placeCaret({ left: first.left, right: first.left - 1, top: first.top, height: first.height });
+      await wait(jitter(80, 180) / currentPace());
     }
 
     for (let i = 0; i < chars.length; i++) {
@@ -820,17 +954,11 @@
         await wait(100 / currentPace());
       }
 
-      // The caret and the cursor follow the hand every other keystroke…
-      if (i % 2 === 0) {
-        const rect = character.getBoundingClientRect();
-        agent.placeCaret(rect);
-        if (i % 9 === 0) {
-          agent.x = rect.right + 6;
-          agent.y = rect.top + rect.height * 0.55;
-        }
-      }
+      // Every keystroke: the caret sits where the ink just landed and the
+      // pointer is right behind it, so the hand writes the line.
+      agent.followCaret(character.getBoundingClientRect());
 
-      // …but every single character gets its own uneven beat.
+      // Every character gets its own uneven beat.
       let beat = (keystroke / currentPace()) * jitter(0.6, 1.55);
       if (Math.random() < 0.05) beat += jitter(70, 190); // a thought
       if (i > 0 && i % 24 === 0) beat += jitter(150, 330); // re-reading the line
@@ -870,10 +998,11 @@
 
     try {
       let rect = task.el.getBoundingClientRect();
-      const targetX = clamp(rect.left + Math.min(rect.width * 0.3, 150), 18, window.innerWidth - 40);
-      const targetY = clamp(rect.top + Math.min(rect.height * 0.45, 26), 86, window.innerHeight - 48);
-
-      await agent.travelTo(targetX, targetY);
+      // Walk up to the corner the box will be drawn from.
+      await agent.travelTo(
+        clamp(rect.left - 7, 18, window.innerWidth - 40),
+        clamp(rect.top - 5, 88, window.innerHeight - 48)
+      );
 
       if (state.skipped) {
         revealTask(task);
@@ -881,7 +1010,7 @@
         return;
       }
 
-      await wait(70 / currentPace());
+      await wait(50 / currentPace());
 
       rect = task.kind === "type" ? textBounds(task.el) : task.el.getBoundingClientRect();
       if (rect.width < 2 || rect.height < 2) {
@@ -890,9 +1019,8 @@
         return;
       }
 
-      const frame = drawFrame(rect, agent.color, 400);
-      await wait(310 / currentPace());
-      markCorners(rect, agent.color);
+      // The pointer draws the box itself, corner by corner.
+      const frame = await traceFrame(rect, agent);
 
       if (state.skipped) {
         revealTask(task);
@@ -902,8 +1030,9 @@
       }
 
       if (task.kind === "type" && task.chars && task.chars.length) {
-        fadeFrame(frame);
         await typeTask(task, agent);
+        await wait(120 / currentPace());
+        fadeFrame(frame);
       } else {
         task.el.classList.remove("is-hidden-build");
         await wait(190 / currentPace());
@@ -932,25 +1061,27 @@
     try {
       const rect = task.kind === "type" ? textBounds(task.el) : task.el.getBoundingClientRect();
       await agent.travelTo(
-        clamp(rect.left + Math.min(rect.width * 0.25, 120), 18, window.innerWidth - 40),
-        clamp(rect.top + Math.min(rect.height * 0.4, 24), 84, window.innerHeight - 40),
+        clamp(rect.left - 7, 18, window.innerWidth - 40),
+        clamp(rect.top - 5, 88, window.innerHeight - 40),
         { duration: 420 }
       );
 
       if (state.skipped) return;
 
-      const frame = drawFrame(rect, agent.color, 320);
-      await wait(300 / currentPace());
+      const frame = await traceFrame(rect, agent, 280);
 
       if (task.kind === "type" && task.chars) {
         for (let i = task.chars.length - 1; i >= 0; i -= 1) {
+          agent.followCaret(task.chars[i].getBoundingClientRect());
           task.chars[i].classList.remove("on");
-          if (i % 4 === 0) await wait(9 / currentPace());
+          await wait(jitter(10, 22) / currentPace());
         }
       } else {
         task.el.classList.add("is-hidden-build");
+        await wait(120 / currentPace());
       }
 
+      agent.hideCaret();
       fadeFrame(frame);
       markUnbuilt(task);
     } catch (err) {
@@ -983,19 +1114,38 @@
     }
   }
 
+  let lastSpawn = 0;
+  let backlogSince = 0;
+
   function scheduleBuild() {
     if (!state.started || state.skipped || dir === -1) return;
-    const free = agents.filter((agent) => !agent.busy);
-    if (!free.length) return;
+    if (!agents.length) return;
+
+    const free = agents.filter((agent) => !agent.busy && !agent.leaving);
+    let waiting = 0;
 
     for (let i = 0; i < tasks.length; i += 1) {
       const task = tasks[i];
+      const top = task.el.getBoundingClientRect().top;
+      if (top > window.innerHeight) break;
       if (task.built || task.busy) continue;
-      if (task.el.getBoundingClientRect().top > window.innerHeight) break;
 
       const agent = free.shift();
-      if (!agent) break;
-      buildTask(task, agent);
+      if (agent) buildTask(task, agent);
+      else waiting += 1;
+    }
+
+    // The queue has been backed up for a while: another cursor jumps in to help.
+    const now = performance.now();
+    if (!free.length && waiting > 2) {
+      if (!backlogSince) backlogSince = now;
+      if (now - backlogSince > 1500 && agents.length < MAX_AGENTS && now - lastSpawn > 700) {
+        lastSpawn = now;
+        backlogSince = now;
+        spawnAgent();
+      }
+    } else {
+      backlogSince = 0;
     }
   }
 
@@ -1084,7 +1234,28 @@
       guideH.style.display = "none";
       guideV.style.display = "none";
       if (hud) hud.classList.add("is-hidden");
+      window.setTimeout(removeExtras, 900);
     }
+  }
+
+  let lastTrim = 0;
+
+  function trimExtras(now) {
+    if (now - lastTrim < 1200) return;
+    lastTrim = now;
+    if (!agents.some((agent) => agent.extra)) return;
+    if (agents.some((agent) => agent.busy || agent.anim)) return;
+    const pending = tasks.some(
+      (task) => !task.built && task.el.getBoundingClientRect().top < window.innerHeight
+    );
+    if (pending) return;
+    agents
+      .filter((agent) => agent.extra)
+      .forEach((agent) => {
+        agent.leaving = true;
+        agent.fade();
+      });
+    window.setTimeout(removeExtras, 700);
   }
 
   function tick(now) {
@@ -1093,6 +1264,7 @@
     maybeChatter(now);
     trackScroll();
     scheduleBuild();
+    trimExtras(now);
     scheduleUnbuild(now);
     updateGuides();
     updateHudLabel();
@@ -1137,8 +1309,11 @@
     dir = 0;
     lastScrollY = 0;
     lastUnbuildAt = 0;
+    lastSpawn = 0;
+    backlogSince = 0;
     completeAt = 0;
     retired = false;
+    removeExtras();
 
     tasks.forEach((task) => {
       markUnbuilt(task);
