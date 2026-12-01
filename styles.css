@@ -974,6 +974,11 @@ kbd {
   border-bottom: 1px solid var(--line);
 }
 
+/* while the drawer is being thrown, the rows are on the page's camera rig */
+.folder-list.is-rolling li {
+  will-change: transform, opacity, filter;
+}
+
 .folder-item {
   position: relative;
   display: flex;
