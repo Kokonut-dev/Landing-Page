@@ -243,6 +243,9 @@
     window.requestAnimationFrame(() => {
       if (folderScrim) folderScrim.classList.add("is-on");
     });
+    window.requestAnimationFrame(() => {
+      if (shelfCamera) shelfCamera.measure();
+    });
     window.setTimeout(() => {
       const first = folder.querySelector(".folder-item");
       if (folderOpen && first) first.focus({ preventScroll: true });
@@ -264,6 +267,7 @@
       }, 460);
     }
     document.documentElement.classList.remove("has-folder");
+    if (shelfCamera) shelfCamera.reset();
     if (restore && (inside || !document.activeElement || document.activeElement === document.body)) {
       if (folderPin) folderPin.focus({ preventScroll: true });
     }
@@ -299,6 +303,190 @@
       if (event.target.closest && event.target.closest(".folder-item")) closeFolder(false);
     });
   }
+
+  /* ── the drawer rides the page's camera, with the dial turned up ──
+     Scrolling the page is a camera move: the planes surge at you, tilt and go
+     soft. The folder's rows ride the same rig, geared louder — a longer glide
+     off each wheel notch, a bigger drum, more tilt and more blur. */
+
+  const folderList = $(".folder-list");
+
+  const shelfCamera = (function shelfScroll() {
+    if (!folderList || reduceMotion) return null;
+    const rows = $$("li", folderList);
+    if (!rows.length) return null;
+
+    const DEPTH = 1100;
+    let tops = [];
+    let heights = [];
+    let target = 0;   // where the wheel wants the list
+    let pos = 0;      // where the list is
+    let vel = 0;      // content pixels per second
+    let fly = 0;      // the camera's own velocity, smoothed — pixels per frame
+    let frame = 0;
+    let last = 0;
+    let writing = false;
+
+    function maxScroll() {
+      return Math.max(0, folderList.scrollHeight - folderList.clientHeight);
+    }
+
+    function clearRow(row) {
+      row.style.transform = "";
+      row.style.opacity = "";
+      row.style.filter = "";
+    }
+
+    function clear() {
+      rows.forEach(clearRow);
+      folderList.classList.remove("is-rolling");
+    }
+
+    function measure() {
+      clear();
+      const box = folderList.getBoundingClientRect();
+      const scroll = folderList.scrollTop;
+      tops = [];
+      heights = [];
+      rows.forEach((row) => {
+        const rect = row.getBoundingClientRect();
+        tops.push(rect.top - box.top + scroll);
+        heights.push(rect.height);
+      });
+      pos = target = scroll;
+      vel = 0;
+      fly = 0;
+      last = 0;
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = 0;
+    }
+
+    function paint() {
+      // the rig only moves while the wheels are turning: still drawer, flat rows
+      const drive = clamp(Math.abs(fly) / 4.5, 0, 1);
+      if (drive < 0.01) {
+        clear();
+        return;
+      }
+      const box = folderList.getBoundingClientRect();
+      const mid = box.height / 2;
+      const y = folderList.scrollTop;
+      // the page surges 1.5x the scroll speed; this one surges 26x of it
+      const surge = clamp(fly * 26, -300, 300);
+      folderList.classList.add("is-rolling");
+      rows.forEach((row, i) => {
+        const centre = tops[i] + heights[i] / 2 - y;
+        // +1 has left through the top, 0 is level with your eye, -1 is still below
+        const d = clamp((mid - centre) / (mid + heights[i] / 2), -1.6, 1.6);
+        const edged = Math.sign(d) * Math.pow(Math.min(1, Math.abs(d)), 1.3);
+        // the page throws a panel 330px back and 5deg off; this throws a row 560
+        const z = (edged < 0 ? edged * 560 : edged * 340) * drive + surge * 0.5;
+        const slide = (z / DEPTH) * (centre - mid) * 0.5;
+        const tilt = -edged * 10 * drive;
+        // enough blur to feel the speed, not enough to lose the words
+        const soft = Math.min(2.8, Math.abs(fly) * 0.75) * Math.min(1, Math.abs(edged) * 1.4);
+        const fade = 1 - clamp(Math.abs(edged) - 0.25, 0, 1) * 1.1 * drive;
+        row.style.transform =
+          "perspective(" + DEPTH + "px) translate3d(0," + slide.toFixed(1) + "px," +
+          z.toFixed(1) + "px) rotateX(" + tilt.toFixed(2) + "deg)";
+        row.style.opacity = clamp(fade, 0.32, 1).toFixed(3);
+        row.style.filter = soft > 0.2 ? "blur(" + soft.toFixed(2) + "px)" : "";
+      });
+    }
+
+    function loop(now) {
+      frame = 0;
+      const dt = last ? clamp((now - last) / 1000, 0.001, 0.05) : 0.016;
+      last = now;
+      const w = 10.5;
+      const zeta = 0.9;
+      vel += ((target - pos) * w * w - vel * 2 * zeta * w) * dt;
+      pos += vel * dt;
+      const max = maxScroll();
+      if (pos < 0) {
+        pos = 0;
+        vel = Math.abs(vel) * 0.18;
+      } else if (pos > max) {
+        pos = max;
+        vel = -Math.abs(vel) * 0.18;
+      }
+      const before = folderList.scrollTop;
+      writing = true;
+      folderList.scrollTop = pos;
+      writing = false;
+      // the camera reads how far the list actually moved, exactly as the page reads
+      // the scrollbar: a smoothed velocity that decays after the wheels stop
+      fly = fly * 0.78 + (folderList.scrollTop - before) * 0.22;
+      paint();
+      if (Math.abs(vel) > 2 || Math.abs(target - pos) > 0.5 || Math.abs(fly) > 0.32) {
+        frame = window.requestAnimationFrame(loop);
+      } else {
+        vel = 0;
+        fly = 0;
+        pos = target = clamp(pos, 0, max);
+        last = 0;
+        paint();
+      }
+    }
+
+    function kick() {
+      if (frame) return;
+      last = 0;
+      frame = window.requestAnimationFrame(loop);
+    }
+
+    folderList.addEventListener(
+      "wheel",
+      (event) => {
+        if (event.ctrlKey) return;
+        const max = maxScroll();
+        if (max < 1) return; // it all fits, so there is nothing to throw
+        event.preventDefault();
+        const unit =
+          event.deltaMode === 1 ? 26 : event.deltaMode === 2 ? folderList.clientHeight : 1;
+        // one notch is geared up: the list is thrown nearly twice as far as asked
+        target = clamp(target + event.deltaY * unit * 1.8, 0, max);
+        kick();
+      },
+      { passive: false }
+    );
+
+    folderList.addEventListener(
+      "scroll",
+      () => {
+        if (writing) return;
+        if (Math.abs(folderList.scrollTop - pos) < 1.5) return;
+        // the keyboard, the scrollbar or focus moved it: take that position as
+        // ours, without dragging the list anywhere, and let the camera see the jump
+        pos = target = folderList.scrollTop;
+        vel = 0;
+        kick();
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      "resize",
+      () => {
+        if (folderOpen) measure();
+      },
+      { passive: true }
+    );
+
+    return {
+      measure: measure,
+      reset: () => {
+        if (frame) window.cancelAnimationFrame(frame);
+        frame = 0;
+        vel = 0;
+        fly = 0;
+        last = 0;
+        folderList.scrollTop = 0;
+        pos = target = 0;
+        clear();
+      }
+    };
+  })();
 
   /* ── scratch: the one thing on the page that is yours ────────── */
 
