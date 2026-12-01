@@ -217,23 +217,58 @@
     const pin = pins[number - 1];
     if (!pin) return;
     if (pin.dataset.folder) {
-      openFolder();
+      openFolder(pin);
       return;
     }
     window.location.assign(pin.href);
   }
 
-  /* ── the folder: pin 03 opens a shelf on the right ───────────── */
+  /* ── the folders: pin 03 opens Google, pin 06 opens AI ──────────
+     One drawer, one list: the pin says which shelf to pour into it. */
 
-  const folder = $("#folder-google");
+  const folder = $("#folder");
   const folderScrim = $("#folder-scrim");
-  const folderPin = $(".pin-folder");
+  const folderPins = $$(".pin-folder");
   const folderClose = $("#folder-close");
   let folderOpen = false;
+  let folderPin = null;
 
-  function openFolder() {
-    if (!folder || folderOpen) return;
+  function fillFolder(pin) {
+    if (!pin) return;
+    const list = $(".folder-list", folder);
+    const shelf = document.getElementById("folder-list-" + (pin.dataset.folder || ""));
+    const name = $(".pin-name", pin);
+    const num = $(".pin-num", pin);
+    if (list && shelf) {
+      list.textContent = "";
+      list.appendChild(shelf.content.cloneNode(true));
+      list.scrollTop = 0;
+    }
+    const title = $("#folder-title");
+    if (title && name) title.textContent = name.textContent;
+    const kicker = $("#folder-kicker");
+    if (kicker && num) kicker.textContent = "Folder " + num.textContent;
+  }
+
+  function openFolder(pin) {
+    if (!folder) return;
+    const next = pin || folderPins[0] || null;
+    if (folderOpen) {
+      // already showing a shelf: swap the list instead of re-opening
+      if (next === folderPin) return;
+      if (folderPin) folderPin.setAttribute("aria-expanded", "false");
+      folderPin = next;
+      if (folderPin) folderPin.setAttribute("aria-expanded", "true");
+      fillFolder(folderPin);
+      if (shelfCamera) shelfCamera.measure();
+      // the old rows are gone with the old shelf, so the focus goes to the new first
+      const firstSwapped = folder.querySelector(".folder-item");
+      if (firstSwapped) firstSwapped.focus({ preventScroll: true });
+      return;
+    }
     folderOpen = true;
+    folderPin = next;
+    fillFolder(folderPin);
     folder.classList.add("is-open");
     folder.removeAttribute("inert");
     folder.setAttribute("aria-hidden", "false");
@@ -289,13 +324,13 @@
     }
   }
 
-  if (folderPin) {
-    folderPin.addEventListener("click", (event) => {
+  folderPins.forEach((pin) => {
+    pin.addEventListener("click", (event) => {
       // an anchor, so it still goes somewhere sensible without JavaScript
       event.preventDefault();
-      openFolder();
+      openFolder(pin);
     });
-  }
+  });
   if (folderClose) folderClose.addEventListener("click", () => closeFolder(true));
   if (folderScrim) folderScrim.addEventListener("click", () => closeFolder(true));
   if (folder) {
@@ -313,10 +348,9 @@
 
   const shelfCamera = (function shelfScroll() {
     if (!folderList || reduceMotion) return null;
-    const rows = $$("li", folderList);
-    if (!rows.length) return null;
 
     const DEPTH = 1100;
+    let rows = [];
     let tops = [];
     let heights = [];
     let target = 0;   // where the wheel wants the list
@@ -344,6 +378,18 @@
 
     function measure() {
       clear();
+      rows = $$("li", folderList);
+      if (!rows.length) {
+        tops = [];
+        heights = [];
+        pos = target = 0;
+        vel = 0;
+        fly = 0;
+        last = 0;
+        if (frame) window.cancelAnimationFrame(frame);
+        frame = 0;
+        return;
+      }
       const box = folderList.getBoundingClientRect();
       const scroll = folderList.scrollTop;
       tops = [];
@@ -2500,6 +2546,14 @@
     // while the shelf is open the keyboard belongs to it
     if (folderOpen) {
       if (event.key === "Tab") trapFolder(event);
+      // a folder's number swaps shelves; the other numbers stay asleep in here
+      else if (/^[1-6]$/.test(event.key)) {
+        const swap = pins[Number(event.key) - 1];
+        if (swap && swap.dataset.folder) {
+          event.preventDefault();
+          openFolder(swap);
+        }
+      }
       return;
     }
 

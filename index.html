@@ -15,7 +15,7 @@
     href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=20261201c" />
+  <link rel="stylesheet" href="styles.css?v=20261202b" />
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
@@ -133,7 +133,7 @@
             data-pin="3"
             data-folder="google"
             aria-haspopup="dialog"
-            aria-controls="folder-google"
+            aria-controls="folder"
             aria-expanded="false"
           >
             <span class="pin-top">
@@ -154,21 +154,33 @@
             <span class="pin-name">ManageBac</span>
             <span class="pin-desc">Classes, tasks, deadlines</span>
           </a>
-          <a class="pin" href="https://chatgpt.com" data-build="type" data-pin="5">
+          <a class="pin" href="https://aics.students.isams.cloud/api/profile/timetable/" data-build="type" data-pin="5">
             <span class="pin-top">
               <span class="pin-num">05</span>
               <span class="pin-key" aria-hidden="true">5</span>
             </span>
-            <span class="pin-name">ChatGPT</span>
-            <span class="pin-desc">Ask, draft, argue</span>
+            <span class="pin-name">Timetable</span>
+            <span class="pin-desc">Periods, rooms, teachers</span>
           </a>
-          <a class="pin" href="https://arena.ai" data-build="type" data-pin="6">
+          <a
+            class="pin pin-folder"
+            href="https://chatgpt.com"
+            data-build="type"
+            data-pin="6"
+            data-folder="ai"
+            aria-haspopup="dialog"
+            aria-controls="folder"
+            aria-expanded="false"
+          >
             <span class="pin-top">
-              <span class="pin-num">06</span>
+              <span class="pin-meta">
+                <span class="pin-num">06</span>
+                <span class="pin-tag">Folder</span>
+              </span>
               <span class="pin-key" aria-hidden="true">6</span>
             </span>
-            <span class="pin-name">Arena</span>
-            <span class="pin-desc">Agents that do the work</span>
+            <span class="pin-name">AI</span>
+            <span class="pin-desc">GPT, Claude, Gemini, agents</span>
           </a>
         </nav>
       </section>
@@ -218,11 +230,11 @@
     </main>
   </div>
 
-  <!-- folder 03: the google shelf, opened from the pin -->
+  <!-- the shelves: pin 03 opens Google, pin 06 opens AI; one drawer, one list -->
   <div class="folder-scrim" id="folder-scrim" hidden></div>
-  <aside class="folder" id="folder-google" role="dialog" aria-modal="true" aria-labelledby="folder-title" aria-hidden="true" inert>
+  <aside class="folder" id="folder" role="dialog" aria-modal="true" aria-labelledby="folder-title" aria-hidden="true" inert>
     <div class="folder-head">
-      <p class="folder-kicker"><span class="folder-rule" aria-hidden="true"></span>Folder 03</p>
+      <p class="folder-kicker"><span class="folder-rule" aria-hidden="true"></span><span id="folder-kicker">Folder 03</span></p>
       <h2 class="folder-title" id="folder-title">Google</h2>
       <button class="folder-close" id="folder-close" type="button" aria-label="Close folder">
         <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
@@ -231,7 +243,12 @@
       </button>
     </div>
 
-    <ul class="folder-list">
+    <ul class="folder-list"></ul>
+
+    <p class="folder-foot"><kbd>esc</kbd> closes · opens in this tab</p>
+  </aside>
+
+  <template id="folder-list-google">
       <li style="--i: 0"><a class="folder-item" href="https://mail.google.com"><span class="folder-num">01</span><span class="folder-name">Gmail</span><span class="folder-note">Mail</span></a></li>
       <li style="--i: 1"><a class="folder-item" href="https://classroom.google.com"><span class="folder-num">02</span><span class="folder-name">Classroom</span><span class="folder-note">Classes</span></a></li>
       <li style="--i: 2"><a class="folder-item" href="https://docs.google.com"><span class="folder-num">03</span><span class="folder-name">Docs</span><span class="folder-note">Writing</span></a></li>
@@ -242,10 +259,20 @@
       <li style="--i: 7"><a class="folder-item" href="https://calendar.google.com"><span class="folder-num">08</span><span class="folder-name">Calendar</span><span class="folder-note">Weeks</span></a></li>
       <li style="--i: 8"><a class="folder-item" href="https://meet.google.com"><span class="folder-num">09</span><span class="folder-name">Meet</span><span class="folder-note">Calls</span></a></li>
       <li style="--i: 9"><a class="folder-item" href="https://keep.google.com"><span class="folder-num">10</span><span class="folder-name">Keep</span><span class="folder-note">Notes</span></a></li>
-    </ul>
+  </template>
 
-    <p class="folder-foot"><kbd>esc</kbd> closes · opens in this tab</p>
-  </aside>
+  <template id="folder-list-ai">
+      <li style="--i: 0"><a class="folder-item" href="https://chatgpt.com"><span class="folder-num">01</span><span class="folder-name">ChatGPT</span><span class="folder-note">Chats</span></a></li>
+      <li style="--i: 1"><a class="folder-item" href="https://arena.ai"><span class="folder-num">02</span><span class="folder-name">Arena</span><span class="folder-note">Agents</span></a></li>
+      <li style="--i: 2"><a class="folder-item" href="https://platform.arena.ai/docs/api"><span class="folder-num">03</span><span class="folder-name">Arena API</span><span class="folder-note">Keys</span></a></li>
+      <li style="--i: 3"><a class="folder-item" href="https://claude.ai"><span class="folder-num">04</span><span class="folder-name">Claude</span><span class="folder-note">Thinking</span></a></li>
+      <li style="--i: 4"><a class="folder-item" href="https://gemini.google.com"><span class="folder-num">05</span><span class="folder-name">Gemini</span><span class="folder-note">Assistant</span></a></li>
+      <li style="--i: 5"><a class="folder-item" href="https://copilot.microsoft.com"><span class="folder-num">06</span><span class="folder-name">Copilot</span><span class="folder-note">Office</span></a></li>
+      <li style="--i: 6"><a class="folder-item" href="https://perplexity.ai"><span class="folder-num">07</span><span class="folder-name">Perplexity</span><span class="folder-note">Sources</span></a></li>
+      <li style="--i: 7"><a class="folder-item" href="https://grok.com"><span class="folder-num">08</span><span class="folder-name">Grok</span><span class="folder-note">Live</span></a></li>
+      <li style="--i: 8"><a class="folder-item" href="https://chat.deepseek.com"><span class="folder-num">09</span><span class="folder-name">DeepSeek</span><span class="folder-note">Reasoning</span></a></li>
+      <li style="--i: 9"><a class="folder-item" href="https://huggingface.co"><span class="folder-num">10</span><span class="folder-name">Hugging Face</span><span class="folder-note">Models</span></a></li>
+  </template>
 
   <!-- build status -->
   <div class="build-hud" id="build-hud" role="status" aria-live="polite">
@@ -269,6 +296,6 @@
     </style>
   </noscript>
 
-  <script src="script.js?v=20261201c"></script>
+  <script src="script.js?v=20261202b"></script>
 </body>
 </html>
