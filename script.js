@@ -186,6 +186,21 @@
     syncSearchGhost();
   }
 
+  // When the page was asked to run as a new tab (?newtab), the browser let it
+  // reload itself (?nt) and, on that load, the keyboard is ours to hold. Hold it
+  // on the page rather than in a field: no box wears a caret, the address bar
+  // drops its highlight, and the number keys still open places.
+  let ranAsNewTab = false;
+  try {
+    ranAsNewTab = new URLSearchParams(window.location.search).has("nt");
+  } catch (error) {
+    ranAsNewTab = false;
+  }
+  if (ranAsNewTab && document.body) {
+    document.body.tabIndex = -1;
+    document.body.focus({ preventScroll: true });
+  }
+
   function focusSearch(seed) {
     if (!searchInput) return;
     finishSearchArea();

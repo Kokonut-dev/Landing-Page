@@ -4,6 +4,36 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kokonut — Home base</title>
+  <!-- A browser hands the address bar the keyboard the moment it opens a new tab,
+       and a page cannot take it back mid-flight. It can, though, keep the keyboard
+       on a load the page started itself — so when this page is asked to run as a
+       new tab (append ?newtab to the URL the browser opens), it reloads once with
+       ?nt and that second load is allowed to hold it. This runs before the
+       stylesheet, so nothing is drawn in between; the paper colour stops a white
+       flash on the way through. -->
+  <style>
+    html {
+      background: #f1ece3;
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        var here = new URL(window.location.href);
+        if (!here.searchParams.has("newtab") || here.searchParams.has("nt")) return;
+        // per-tab, so every new tab gets its own allowance and a browser that
+        // swallowed the marker cannot bounce in circles
+        var bounced = Number(window.sessionStorage.getItem("kokonut-newtab") || 0);
+        if (bounced >= 3) return;
+        window.sessionStorage.setItem("kokonut-newtab", String(bounced + 1));
+        // appended by hand, so the URL keeps the shape it was given
+        here.search = here.search + "&nt=1";
+        window.location.replace(here.toString());
+      } catch (error) {
+        /* no URL parser, no bounce: the page simply loads as it always did */
+      }
+    })();
+  </script>
   <meta
     name="description"
     content="A quiet personal start page: search, six places you actually open, and a scratch note that stays in this browser."
