@@ -337,12 +337,13 @@ html.is-ruled .crop {
   display: block;
   width: 18px;
   height: 18px;
-  filter: drop-shadow(0 2px 4px rgba(10, 8, 4, 0.24));
 }
 
 .mp-cursor path {
-  stroke-width: 1.2;
-  stroke-linejoin: round;
+  stroke-width: 1;
+  stroke-linejoin: miter;
+  stroke-miterlimit: 4;
+  vector-effect: non-scaling-stroke;
 }
 
 .mp-cursor.is-a path {
@@ -363,8 +364,8 @@ html.is-ruled .crop {
   top: 27px;
   padding: 3px 7px;
   font-size: 10px;
-  border-bottom-left-radius: 2px;
-  border-bottom-right-radius: 8px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 3px;
 }
 
 .mp-cursor.is-hop svg {
@@ -1414,8 +1415,8 @@ html.has-folder .build-hud {
   top: 33px;
   padding: 4px 8px;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  border-bottom-left-radius: 2px;
+  border-radius: 3px;
+  border-bottom-left-radius: 0;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--sans);
@@ -1424,7 +1425,6 @@ html.has-folder .build-hud {
   letter-spacing: 0;
   text-transform: none;
   white-space: nowrap;
-  box-shadow: 0 6px 16px -12px rgba(22, 21, 15, 0.65);
   animation: say-in 0.24s var(--ease) both;
 }
 
@@ -1467,7 +1467,6 @@ html.has-folder .build-hud {
 .cursor svg {
   width: 22px;
   height: 22px;
-  filter: drop-shadow(0 3px 6px rgba(10, 8, 4, 0.22));
 }
 
 .cursor.is-resting {
@@ -1485,7 +1484,7 @@ html.has-folder .build-hud {
   left: 17px;
   top: 17px;
   padding: 3px 7px;
-  border-radius: 5px;
+  border-radius: 3px;
   font-family: var(--mono);
   font-size: 9px;
   letter-spacing: 0.1em;

@@ -776,7 +776,7 @@
       caretLayer.appendChild(this.caret);
 
       this.paint(def);
-      this.el.style.transform = "translate3d(" + this.rx + "px," + this.ry + "px,0)";
+      this.el.style.transform = "translate3d(" + Math.round(this.rx) + "px," + Math.round(this.ry) + "px,0)";
     }
 
     paint(def) {
@@ -786,8 +786,9 @@
       const label = this.extra ? "" : def.name;
       this.el.innerHTML =
         '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
-        '<path d="M5.2 2.2 20 12.3l-7.4 1.1 3.5 7.1-2.9 1.4-3.4-7.1-4.6 4.2z" ' +
-        'fill="' + def.color + '" stroke="' + def.ink + '" stroke-width="1.1" stroke-linejoin="round"/></svg>' +
+        '<path d="M4.4 2.2 19.6 12.4l-7.2 1.1 3 6.7-2.8 1.2-3-6.8-4.5 4.1z" ' +
+        'fill="' + def.color + '" stroke="' + def.ink + '" stroke-width="1" stroke-linejoin="miter" ' +
+        'stroke-miterlimit="4" vector-effect="non-scaling-stroke"/></svg>' +
         (label
           ? '<span class="cursor-tag" style="background:' + def.color + ";color:" + def.ink + '">' +
             label +
@@ -1725,7 +1726,7 @@
     if (!marginsEl || !marginStage) return null;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
 
-    const CURSOR_PATH = "M5.2 2.2 20 12.3l-7.4 1.1 3.5 7.1-2.9 1.4-3.4-7.1-4.6 4.2z";
+    const CURSOR_PATH = "M4.4 2.2 19.6 12.4l-7.2 1.1 3 6.7-2.8 1.2-3-6.8-4.5 4.1z";
     const LINE = 84;
     const LOOP = 16000;
 
@@ -1738,7 +1739,8 @@
       const el = document.createElement("div");
       el.className = "mp-cursor " + cls;
       el.innerHTML =
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + CURSOR_PATH + '"></path></svg>';
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + CURSOR_PATH +
+        '" vector-effect="non-scaling-stroke"></path></svg>';
       marginStage.appendChild(el);
       return {
         el: el,
@@ -1992,8 +1994,8 @@
       const idleX = sp < 40 ? Math.sin(now / 1400 + phase) * 0.9 : 0;
       const idleY = sp < 40 ? Math.cos(now / 1700 + phase) * 0.7 : 0;
       c.el.style.transform =
-        "translate3d(" + (c.x + idleX).toFixed(1) + "px," +
-        (c.y + tremor + idleY).toFixed(1) + "px,0)";
+        "translate3d(" + Math.round(c.x + idleX) + "px," +
+        Math.round(c.y + tremor + idleY) + "px,0)";
       c.svg.style.transform = "rotate(" + clamp(c.vx * 0.011, -9, 9).toFixed(2) + "deg)";
     }
 
