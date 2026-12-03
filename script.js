@@ -1,8 +1,8 @@
 /* ─────────────────────────────────────────────────────────────
    Kokonut — Home base
    A small construction engine: three cursor agents measure each
-   element, draw its frame, type its words and ink it in — then
-   take it apart again when you scroll back up.
+   element, draw its frame, type its words and ink it in. Nothing is
+   ever taken apart again — scrolling back up only moves the camera.
    ───────────────────────────────────────────────────────────── */
 
 (function () {
@@ -1431,7 +1431,7 @@
     task.el.classList.remove("is-hidden-build");
   }
 
-  /* ── build / unbuild ─────────────────────────────────────────── */
+  /* ── build ───────────────────────────────────────────────────── */
 
   async function buildTask(task, agent) {
     if (task.busy || task.built) return;
@@ -1498,75 +1498,16 @@
     }
   }
 
-  async function unbuildTask(task, agent) {
-    if (task.busy || !task.built) return;
-    task.busy = true;
-    agent.busy = true;
-    agent.beginWork();
-
-    try {
-      const rect = task.kind === "type" ? textBounds(task.el) : task.el.getBoundingClientRect();
-      await agent.travelTo(
-        clamp(rect.left - 7, 18, window.innerWidth - 40),
-        clamp(rect.top - 5, 88, window.innerHeight - 40),
-        { duration: 420 }
-      );
-
-      if (state.skipped) return;
-
-      const frame = await traceFrame(rect, agent, 280);
-
-      if (task.kind === "type" && task.chars) {
-        for (let i = task.chars.length - 1; i >= 0; i -= 1) {
-          agent.followCaret(task.chars[i].getBoundingClientRect());
-          task.chars[i].classList.remove("on");
-          await wait(jitter(10, 22) / currentPace());
-        }
-        task.el.classList.add("is-hidden-build");
-        await wait(120 / currentPace());
-      } else {
-        task.el.classList.add("is-hidden-build");
-        await wait(120 / currentPace());
-      }
-
-      agent.hideCaret();
-      fadeFrame(frame);
-      markUnbuilt(task);
-    } catch (err) {
-      markUnbuilt(task);
-    } finally {
-      task.busy = false;
-      agent.busy = false;
-      agent.hideCaret();
-      agent.endWork();
-      updateProgress();
-    }
-  }
-
   /* ── scheduling ──────────────────────────────────────────────── */
 
-  let dir = 0;
-  let lastScrollY = window.scrollY;
-  let lastUnbuildAt = 0;
   let completeAt = 0;
   let retired = false;
-
-  function trackScroll() {
-    const y = window.scrollY;
-    if (y > lastScrollY + 1) {
-      dir = 1;
-      lastScrollY = y;
-    } else if (y < lastScrollY - 1) {
-      dir = -1;
-      lastScrollY = y;
-    }
-  }
 
   let lastSpawn = 0;
   let backlogSince = 0;
 
   function scheduleBuild() {
-    if (!state.started || state.skipped || dir === -1) return;
+    if (!state.started || state.skipped) return;
     if (!agents.length) return;
 
     const free = agents.filter((agent) => !agent.busy && !agent.leaving);
@@ -1595,29 +1536,6 @@
       }
     } else {
       backlogSince = 0;
-    }
-  }
-
-  function scheduleUnbuild(now) {
-    if (!state.started || state.skipped || dir !== -1) return;
-    if (now - lastUnbuildAt < 380) return;
-
-    // Walk up from the bottom of the document to the first piece of work sitting
-    // just under the fold, and take that one apart.
-    for (let i = tasks.length - 1; i >= 0; i -= 1) {
-      const task = tasks[i];
-      const rect = task.el.getBoundingClientRect();
-      if (rect.top > window.innerHeight + 220) continue;
-      if (!task.built) continue;
-      if (task.hasChildTask) continue;
-      if (rect.top > window.innerHeight * 0.55) {
-        const agent = agents.find((candidate) => !candidate.busy);
-        if (agent) {
-          lastUnbuildAt = now;
-          unbuildTask(task, agent);
-        }
-      }
-      break;
     }
   }
 
@@ -1713,10 +1631,8 @@
     agents.forEach((agent) => agent.animate(now));
     handleBumps(now);
     maybeChatter(now);
-    trackScroll();
     scheduleBuild();
     trimExtras(now);
-    scheduleUnbuild(now);
     updateGuides();
     updateHudLabel();
     if (marginPlay) marginPlay.frame(now);
@@ -2459,9 +2375,6 @@
     window.scrollTo(0, 0);
     root.style.scrollBehavior = previous;
 
-    dir = 0;
-    lastScrollY = 0;
-    lastUnbuildAt = 0;
     lastSpawn = 0;
     backlogSince = 0;
     completeAt = 0;
